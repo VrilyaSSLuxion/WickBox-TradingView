@@ -53,7 +53,7 @@ const string LB_TEXT  = "Label mit Text"
 // Eingaben
 // ═════════════════════════════════════════════════════════════════════════════
 const string G_ZONE = "① Boxen (höherer Zeitrahmen)"
-string tfZones         = input.timeframe("15", "Zeitrahmen der Boxen", group = G_ZONE)
+string tfZones         = input.timeframe("60", "Zeitrahmen der Boxen", group = G_ZONE)
 string boxSides        = input.string(S_BOTH, "Welche Wicks", options = [S_BOTH, S_LOW, S_HIGH], group = G_ZONE, tooltip = "Untere Wicks: Box vom Tief bis zum Kerzenkörper einer Swing-Tief-Kerze.\nObere Wicks: Box vom Kerzenkörper bis zum Hoch einer Swing-Hoch-Kerze.")
 int    swingStrength   = input.int(5, "Swing-Stärke (Kerzen links/rechts)", minval = 1, maxval = 30, group = G_ZONE, tooltip = "Die Wick-Kerze muss das tiefste Tief / höchste Hoch von X Kerzen links und rechts sein. Die Box erscheint daher erst X Kerzen (Box-Zeitrahmen) später – dafür repaintet sie nicht.")
 int    extremeLookback = input.int(0, "Nur Extrempunkte der letzten X Kerzen (0 = aus)", minval = 0, maxval = 500, group = G_ZONE, tooltip = "Wenn > 0: Box nur, wenn das Swing-Tief das tiefste Tief (bzw. Swing-Hoch das höchste Hoch) der letzten X Kerzen des Box-Zeitrahmens ist.")
@@ -98,7 +98,7 @@ string sessStr         = input.session("0800-2200", "", inline = "sess", group =
 string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG)
 
 const string G_FLT = "④b Filter"
-bool   useTrend        = input.bool(false, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
+bool   useTrend        = input.bool(true, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
 string trendTf         = input.timeframe("240", "EMA-Zeitrahmen / Länge", inline = "ema", group = G_FLT)
 int    trendLen        = input.int(200, "", minval = 2, inline = "ema", group = G_FLT)
 bool   useAdx          = input.bool(false, "ADX-Filter: nur bei Trendstärke", group = G_FLT, tooltip = "Signal nur, wenn der ADX mindestens den Mindestwert hat. Leerer Zeitrahmen = Chart-Zeitrahmen.")
