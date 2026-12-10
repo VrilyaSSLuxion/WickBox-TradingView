@@ -96,6 +96,19 @@ bool   useSession      = input.bool(false, "Nur in Handelszeit", inline = "sess"
 string sessStr         = input.session("0800-2200", "", inline = "sess", group = G_SIG)
 string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG)
 
+const string G_FLT = "④b Filter"
+bool   useTrend        = input.bool(false, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
+string trendTf         = input.timeframe("240", "EMA-Zeitrahmen / Länge", inline = "ema", group = G_FLT)
+int    trendLen        = input.int(200, "", minval = 2, inline = "ema", group = G_FLT)
+bool   useAdx          = input.bool(false, "ADX-Filter: nur bei Trendstärke", group = G_FLT, tooltip = "Signal nur, wenn der ADX mindestens den Mindestwert hat. Leerer Zeitrahmen = Chart-Zeitrahmen.")
+string adxTf           = input.timeframe("15", "ADX-Zeitrahmen / Länge / Mindestwert", inline = "adx", group = G_FLT)
+int    adxLen          = input.int(14, "", minval = 2, inline = "adx", group = G_FLT)
+float  adxMin          = input.float(20, "", minval = 0, inline = "adx", group = G_FLT)
+bool   useVol          = input.bool(false, "Volumen-Filter: Signalkerze mit erhöhtem Volumen", group = G_FLT, tooltip = "Volumen der Signalkerze muss mindestens Faktor × Durchschnitt der letzten X Kerzen sein.")
+int    volLen          = input.int(20, "Volumen-Durchschnitt (Kerzen) / Faktor", minval = 2, inline = "vol", group = G_FLT)
+float  volMult         = input.float(1.5, "", minval = 0, step = 0.1, inline = "vol", group = G_FLT)
+bool   zoneLock        = input.bool(false, "Box gesperrt, bis ihr Trade beendet ist", group = G_FLT, tooltip = "Hat eine Box ein Signal gegeben, gibt sie erst wieder ein Signal, wenn dieser Trade Stop-Loss oder Take-Profit erreicht hat. Andere Boxen können trotzdem Signale geben (außer bei 'Nur ein Signal gleichzeitig').")
+
 const string G_LBL = "⑤ Signal-Labels"
 bool   showLabels      = input.bool(true, "Signale anzeigen", group = G_LBL)
 string labelStyle      = input.string(LB_ARROW, "Darstellung", options = [LB_ARROW, LB_TEXT], group = G_LBL)
@@ -104,7 +117,7 @@ color  shortCol        = input.color(#f23645, "", inline = "lc", group = G_LBL)
 string lblSizeS        = input.string("Groß", "Größe", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_LBL)
 
 const string G_RISK = "⑥ Stop-Loss / Take-Profit"
-string slMode          = input.string(SL_MID, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
+string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
 int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
 int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
 string tpMode          = input.string(TP_RR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
@@ -178,6 +191,7 @@ type Zone
     int   lastExit   = 0
     int   lastSigBar = na
     int   sigCount   = 0
+    bool  locked     = false  // Box-Sperre: Trade dieser Box läuft noch
 
 type Trade
     int   dir
@@ -185,6 +199,7 @@ type Trade
     float sl
     float tp
     int   startBar
+    Zone  zn
     box   bxT
     box   bxS
     line  lnE
@@ -301,6 +316,18 @@ if timeframe.change(tfZones) and not na(srcTime)
 // Boxen verlängern / ablaufen lassen / Signale suchen
 // ═════════════════════════════════════════════════════════════════════════════
 bool inSession   = not useSession or not na(time(timeframe.period, sessStr, sessTz))
+
+// Filter (nur abgeschlossene Kerzen der höheren Zeitrahmen)
+adxOf(int len) =>
+    [dp, dm, a] = ta.dmi(len, len)
+    a
+float emaHtf = useTrend ? request.security(syminfo.tickerid, trendTf, ta.ema(close, trendLen)[1], lookahead = barmerge.lookahead_on) : na
+float adxV   = useAdx ? request.security(syminfo.tickerid, adxTf == "" ? timeframe.period : adxTf, adxOf(adxLen)[1], lookahead = barmerge.lookahead_on) : na
+float volAvg = ta.sma(volume, volLen)
+bool  adxOk  = not useAdx or (not na(adxV) and adxV >= adxMin)
+bool  volOk  = not useVol or (not na(volAvg) and volume >= volMult * volAvg)
+bool  longOk  = adxOk and volOk and (not useTrend or (not na(emaHtf) and close > emaHtf))
+bool  shortOk = adxOk and volOk and (not useTrend or (not na(emaHtf) and close < emaHtf))
 bool longSig     = false
 bool shortSig    = false
 bool longIsBreak = false
@@ -347,8 +374,9 @@ if zones.size() > 0
                     if isBreak and boxLogic == B_FLIP
                         z.dir := exitDir
                     bool cdOk  = na(z.lastSigBar) or bar_index - z.lastSigBar >= cooldown or isBreak
-                    bool dirOk = exitDir == 1 ? dirFilter != D_SHORT : dirFilter != D_LONG
-                    if fire and cdOk and dirOk and inSession
+                    bool dirOk = exitDir == 1 ? dirFilter != D_SHORT and longOk : dirFilter != D_LONG and shortOk
+                    bool lockOk = not zoneLock or not z.locked
+                    if fire and cdOk and dirOk and inSession and lockOk
                         z.lastSigBar := bar_index
                         z.sigCount := z.sigCount + 1
                         if exitDir == 1 and not longSig
@@ -425,6 +453,8 @@ if openTrades.size() > 0
                 if showResultMarks
                     label.new(bar_index, exitP, hitSl ? "✘" : "✔", style = label.style_label_left, color = color.new(color.black, 100), textcolor = hitSl ? slCol : tpCol, size = size.normal)
                 openTrades.remove(i)
+                if not na(t.zn)
+                    t.zn.locked := false
                 if drawBoxes or drawLines
                     drawnTrades.push(t)
                     if drawnTrades.size() > maxTradeDraw
@@ -466,7 +496,9 @@ makeTrade(int d, Zone z) =>
     bool rrOk = minRR <= 0 or (risk > 0 and not na(dist) and dist / risk >= minRR)
     if risk > 0 and not na(dist) and dist > 0 and rrOk
         float tp = entry + d * dist
-        t := Trade.new(d, entry, sl, tp, bar_index)
+        t := Trade.new(d, entry, sl, tp, bar_index, z)
+        if zoneLock
+            z.locked := true
         if drawBoxes
             t.bxT := box.new(bar_index, math.max(entry, tp), bar_index, math.min(entry, tp), border_color = color.new(tpFill, 100), border_width = 0, bgcolor = tpFill, text = showRRText ? str.tostring(dist / risk, "#.##") : "", text_color = color.white, text_size = size.small, text_halign = text.align_left, text_valign = d == 1 ? text.align_bottom : text.align_top)
             t.bxS := box.new(bar_index, math.max(entry, sl), bar_index, math.min(entry, sl), border_color = color.new(slFill, 100), border_width = 0, bgcolor = slFill)
@@ -592,7 +624,7 @@ if showDash and barstate.islast
     color gry = #787b86
     color grn = #26a69a
     color red = #ef5350
-    cellL(0, 0, "WickBox " + tfZones + "m → " + timeframe.period, #e6d32e)
+    cellL(0, 0, syminfo.ticker + " · " + tfZones + "m → " + timeframe.period, #e6d32e)
     cellL(1, 0, "Gesamt", gry)
     cellL(2, 0, "Letzte " + str.tostring(lastN), gry)
     cellL(3, 0, "Letzte " + str.tostring(lastN2), gry)
