@@ -115,7 +115,7 @@ float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
 float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
 float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
-bool   oneTrade        = input.bool(false, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
+bool   oneTrade        = input.bool(true, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
 
 const string G_TRD = "⑦ Trade-Darstellung"
 string tradeDraw       = input.string(TD_BOX, "Darstellung", options = [TD_BOX, TD_LINE, TD_OFF], group = G_TRD, tooltip = "Boxen: grüne Zone Einstieg → Ziel, rote Zone Einstieg → Stop. Sie laufen nach rechts, bis Ziel oder Stop erreicht ist.")
@@ -237,6 +237,7 @@ var array<Trade> openTrades   = array.new<Trade>()
 var array<Trade> drawnTrades  = array.new<Trade>()
 var array<float> resR         = array.new<float>()
 var array<float> resPts       = array.new<float>()
+var int          dataStart    = time
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Box-Funktionen
@@ -555,7 +556,7 @@ stats(array<float> r, array<float> p, int fromIdx) =>
     float pf    = gL > 0 ? gW / gL : na
     [n, w, sumR, sumP, maxW, maxL, cw > 0 ? cw : -cl, avgWS, avgLS, pf]
 
-var table dash = table.new(posOf(dashPosS), 4, 19, bgcolor = color.new(#131722, 10), frame_color = color.new(#787b86, 40), frame_width = 1, border_color = color.new(#787b86, 75), border_width = 1)
+var table dash = table.new(posOf(dashPosS), 4, 20, bgcolor = color.new(#131722, 10), frame_color = color.new(#787b86, 40), frame_width = 1, border_color = color.new(#787b86, 75), border_width = 1)
 
 cellL(int c, int r, string s, color tc) =>
     table.cell(dash, c, r, s, text_color = tc, text_size = dashSz, text_halign = text.align_left)
@@ -609,3 +610,4 @@ if showDash and barstate.islast
     row(16, "Offene Trades / Aktive Boxen", str.tostring(openTrades.size()) + " / " + str.tostring(zones.size()), "", "", wht, wht, wht)
     row(17, "TP / SL", tpMode == TP_PRICE or tpMode == TP_TICKS or tpMode == TP_EDGE ? tpMode : tpMode + " " + str.tostring(tpMult), slMode, minRR > 0 ? "Min. CRV " + str.tostring(minRR) : "", gry, gry, gry)
     row(18, "Gebühr je Seite", str.tostring(feePct) + " %", "R nach Gebühr", "", gry, gry, gry)
+    row(19, "Daten ab", str.format_time(dataStart, "dd.MM.yy HH:mm", sessTz), str.tostring((time - dataStart) / 86400000.0, "#.#") + " Tage", "", gry, gry, gry)
