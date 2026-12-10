@@ -1,7 +1,7 @@
 // This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
-// WickBox 15m + 1m Entry – Wick-Boxen aus dem höheren Zeitrahmen, Signale beim Verlassen der Box
+// WickBox Strategie – gleiche Logik wie der Indikator "WickBox 15m + 1m Entry", zum Testen im Strategietester
 //@version=6
-indicator("WickBox 15m + 1m Entry", "WickBox", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+strategy("WickBox Strategie", "WickBox S", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, initial_capital = 10000, currency = currency.USD, commission_type = strategy.commission.percent, commission_value = 0.04, slippage = 0, pyramiding = 0, process_orders_on_close = true, margin_long = 0, margin_short = 0, calc_on_every_tick = false)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Konstanten für Auswahl-Menüs
@@ -149,6 +149,9 @@ string dashPosS        = input.string("Oben rechts", "Position", options = ["Obe
 string dashSizeS       = input.string("Klein", "Textgröße", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_DASH)
 int    lastN           = input.int(100, "Spalte 2: letzte X Trades", minval = 5, maxval = 5000, group = G_DASH)
 int    lastN2          = input.int(20, "Spalte 3: letzte X Trades", minval = 5, maxval = 5000, group = G_DASH)
+
+const string G_STRAT = "⑩ Strategie (Strategietester)"
+float  riskPct         = input.float(1.0, "Risiko je Trade (% vom Konto)", minval = 0.01, step = 0.1, group = G_STRAT, tooltip = "Positionsgröße so, dass beim Stop-Loss dieser Prozentsatz des Kontos verloren geht. Gebühr (0,04 % je Seite) und Startkapital stellst du unter Eigenschaften ein.")
 
 const string G_ALERT = "⑨ Alarme"
 bool   useAlertFn      = input.bool(true, "Alarm-Nachricht mit Entry/SL/TP (Alarm: 'Beliebiger alert()-Funktionsaufruf')", group = G_ALERT)
@@ -529,6 +532,11 @@ else if shortSig and canTrade
         shortSig := false
 if not na(newT)
     openTrades.push(newT)
+    if strategy.position_size == 0
+        string sid = newT.dir == 1 ? "Long" : "Short"
+        float  qty = strategy.equity * riskPct / 100 / math.abs(newT.entry - newT.sl)
+        strategy.entry(sid, newT.dir == 1 ? strategy.long : strategy.short, qty = qty)
+        strategy.exit(sid + " Exit", sid, stop = newT.sl, limit = newT.tp)
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Labels & Alarme
@@ -553,9 +561,6 @@ if useAlertFn and (longSig or shortSig)
         msg += " | SL " + str.tostring(newT.sl, format.mintick) + " | TP " + str.tostring(newT.tp, format.mintick)
     alert(msg, alert.freq_once_per_bar_close)
 
-alertcondition(longSig, "WickBox Long", "WickBox LONG auf {{ticker}} @ {{close}}")
-alertcondition(shortSig, "WickBox Short", "WickBox SHORT auf {{ticker}} @ {{close}}")
-alertcondition(longSig or shortSig, "WickBox Signal (Long oder Short)", "WickBox Signal auf {{ticker}} @ {{close}}")
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Dashboard
