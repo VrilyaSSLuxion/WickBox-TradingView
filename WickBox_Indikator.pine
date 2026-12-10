@@ -104,7 +104,7 @@ color  shortCol        = input.color(#f23645, "", inline = "lc", group = G_LBL)
 string lblSizeS        = input.string("Groß", "Größe", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_LBL)
 
 const string G_RISK = "⑥ Stop-Loss / Take-Profit"
-string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
+string slMode          = input.string(SL_MID, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
 int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
 int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
 string tpMode          = input.string(TP_RR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
@@ -115,7 +115,7 @@ float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
 float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
 float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
-bool   oneTrade        = input.bool(true, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
+bool   oneTrade        = input.bool(false, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
 
 const string G_TRD = "⑦ Trade-Darstellung"
 string tradeDraw       = input.string(TD_BOX, "Darstellung", options = [TD_BOX, TD_LINE, TD_OFF], group = G_TRD, tooltip = "Boxen: grüne Zone Einstieg → Ziel, rote Zone Einstieg → Stop. Sie laufen nach rechts, bis Ziel oder Stop erreicht ist.")
