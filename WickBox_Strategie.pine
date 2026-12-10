@@ -97,11 +97,11 @@ string sessStr         = input.session("0800-2200", "", inline = "sess", group =
 string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG)
 
 const string G_FLT = "④b Filter"
-bool   useTrend        = input.bool(true, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
-string trendTf         = input.timeframe("D", "EMA-Zeitrahmen / Länge", inline = "ema", group = G_FLT)
+bool   useTrend        = input.bool(false, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
+string trendTf         = input.timeframe("240", "EMA-Zeitrahmen / Länge", inline = "ema", group = G_FLT)
 int    trendLen        = input.int(200, "", minval = 2, inline = "ema", group = G_FLT)
-bool   useAdx          = input.bool(false, "ADX-Filter: nur bei Trendstärke", group = G_FLT, tooltip = "Signal nur, wenn der ADX mindestens den Mindestwert hat. Leerer Zeitrahmen = Chart-Zeitrahmen.")
-string adxTf           = input.timeframe("15", "ADX-Zeitrahmen / Länge / Mindestwert", inline = "adx", group = G_FLT)
+bool   useAdx          = input.bool(true, "ADX-Filter: nur bei Trendstärke", group = G_FLT, tooltip = "Signal nur, wenn der ADX mindestens den Mindestwert hat. Leerer Zeitrahmen = Chart-Zeitrahmen.")
+string adxTf           = input.timeframe("60", "ADX-Zeitrahmen / Länge / Mindestwert", inline = "adx", group = G_FLT)
 int    adxLen          = input.int(14, "", minval = 2, inline = "adx", group = G_FLT)
 float  adxMin          = input.float(20, "", minval = 0, inline = "adx", group = G_FLT)
 bool   useVol          = input.bool(false, "Volumen-Filter: Signalkerze mit erhöhtem Volumen", group = G_FLT, tooltip = "Volumen der Signalkerze muss mindestens Faktor × Durchschnitt der letzten X Kerzen sein.")
