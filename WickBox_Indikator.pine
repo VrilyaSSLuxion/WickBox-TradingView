@@ -36,6 +36,11 @@ const string TP_BOX    = "Vielfaches der Boxhöhe"
 const string TP_CANDLE = "Vielfaches der Signalkerze"
 const string TP_PRICE  = "Fester Abstand (Preis)"
 const string TP_TICKS  = "Fester Abstand (Ticks/Pips)"
+const string TP_EDGE   = "Nächste Boxkante"
+
+const string TD_BOX  = "Boxen (wie Long/Short-Position)"
+const string TD_LINE = "Linien"
+const string TD_OFF  = "Aus"
 
 const string ST_SOLID = "Durchgezogen"
 const string ST_DASH  = "Gestrichelt"
@@ -102,28 +107,36 @@ const string G_RISK = "⑥ Stop-Loss / Take-Profit"
 string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
 int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
 int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
-string tpMode          = input.string(TP_ATR, "Take-Profit", options = [TP_ATR, TP_RR, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK)
+string tpMode          = input.string(TP_ATR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
 float  tpMult          = input.float(1.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
 string atrTf           = input.timeframe("5", "ATR-Zeitrahmen / Periode", inline = "atr", group = G_RISK)
 int    atrLen          = input.int(14, "", minval = 1, inline = "atr", group = G_RISK)
 float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0, group = G_RISK)
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
+float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
+float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
 bool   oneTrade        = input.bool(false, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
-bool   showTradeLines  = input.bool(true, "Entry/SL/TP-Linien zeigen", group = G_RISK)
-color  entryCol        = input.color(#b2b5be, "Entry / SL / TP / Dicke", inline = "tl", group = G_RISK)
-color  slCol           = input.color(#f23645, "", inline = "tl", group = G_RISK)
-color  tpCol           = input.color(#089981, "", inline = "tl", group = G_RISK)
-int    tradeW          = input.int(1, "", minval = 1, maxval = 4, inline = "tl", group = G_RISK)
-int    maxTradeDraw    = input.int(30, "Linien der letzten X Trades behalten", minval = 1, maxval = 100, group = G_RISK)
-bool   showResultMarks = input.bool(true, "✔ / ✘ bei TP / SL markieren", group = G_RISK)
 
-const string G_DASH = "⑦ Dashboard"
+const string G_TRD = "⑦ Trade-Darstellung"
+string tradeDraw       = input.string(TD_BOX, "Darstellung", options = [TD_BOX, TD_LINE, TD_OFF], group = G_TRD, tooltip = "Boxen: grüne Zone Einstieg → Ziel, rote Zone Einstieg → Stop. Sie laufen nach rechts, bis Ziel oder Stop erreicht ist.")
+color  tpFill          = input.color(color.new(#33a678, 70), "Ziel / Stop (Box-Füllung)", inline = "tf", group = G_TRD)
+color  slFill          = input.color(color.new(#ff4040, 70), "", inline = "tf", group = G_TRD)
+color  entryCol        = input.color(#b2b5be, "Einstieg / SL / TP / Dicke (Linien)", inline = "tl", group = G_TRD)
+color  slCol           = input.color(#f23645, "", inline = "tl", group = G_TRD)
+color  tpCol           = input.color(#089981, "", inline = "tl", group = G_TRD)
+int    tradeW          = input.int(1, "", minval = 1, maxval = 4, inline = "tl", group = G_TRD)
+bool   showRRText      = input.bool(true, "CRV in der Ziel-Box anzeigen", group = G_TRD)
+int    maxTradeDraw    = input.int(30, "Zeichnungen der letzten X Trades behalten", minval = 1, maxval = 100, group = G_TRD)
+bool   showResultMarks = input.bool(true, "✔ / ✘ bei TP / SL markieren", group = G_TRD)
+
+const string G_DASH = "⑧ Dashboard"
 bool   showDash        = input.bool(true, "Dashboard anzeigen", group = G_DASH)
 string dashPosS        = input.string("Oben rechts", "Position", options = ["Oben rechts", "Oben links", "Unten rechts", "Unten links", "Mitte rechts"], group = G_DASH)
 string dashSizeS       = input.string("Klein", "Textgröße", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_DASH)
-int    lastN           = input.int(100, "Statistik über letzte X Trades", minval = 5, maxval = 5000, group = G_DASH)
+int    lastN           = input.int(100, "Spalte 2: letzte X Trades", minval = 5, maxval = 5000, group = G_DASH)
+int    lastN2          = input.int(20, "Spalte 3: letzte X Trades", minval = 5, maxval = 5000, group = G_DASH)
 
-const string G_ALERT = "⑧ Alarme"
+const string G_ALERT = "⑨ Alarme"
 bool   useAlertFn      = input.bool(true, "Alarm-Nachricht mit Entry/SL/TP (Alarm: 'Beliebiger alert()-Funktionsaufruf')", group = G_ALERT)
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -169,6 +182,8 @@ type Trade
     float sl
     float tp
     int   startBar
+    box   bxT
+    box   bxS
     line  lnE
     line  lnS
     line  lnT
@@ -361,36 +376,69 @@ if longSig or shortSig
 // ═════════════════════════════════════════════════════════════════════════════
 // Offene Trades auswerten
 // ═════════════════════════════════════════════════════════════════════════════
+bool  drawBoxes = tradeDraw == TD_BOX
+bool  drawLines = tradeDraw == TD_LINE
+float feeF      = feePct / 100
+
+deleteTradeDrawings(Trade o) =>
+    if not na(o.bxT)
+        o.bxT.delete()
+    if not na(o.bxS)
+        o.bxS.delete()
+    if not na(o.lnE)
+        o.lnE.delete()
+    if not na(o.lnS)
+        o.lnS.delete()
+    if not na(o.lnT)
+        o.lnT.delete()
+
+extendTrade(Trade t, int x) =>
+    if not na(t.bxT)
+        t.bxT.set_right(x)
+    if not na(t.bxS)
+        t.bxS.set_right(x)
+    if not na(t.lnE)
+        t.lnE.set_x2(x)
+    if not na(t.lnS)
+        t.lnS.set_x2(x)
+    if not na(t.lnT)
+        t.lnT.set_x2(x)
+
 if openTrades.size() > 0
     for i = openTrades.size() - 1 to 0
         Trade t = openTrades.get(i)
-        if showTradeLines
-            t.lnE.set_x2(bar_index)
-            t.lnS.set_x2(bar_index)
-            t.lnT.set_x2(bar_index)
+        extendTrade(t, bar_index)
         if barstate.isconfirmed and bar_index > t.startBar
             bool hitSl = t.dir == 1 ? low <= t.sl : high >= t.sl
             bool hitTp = t.dir == 1 ? high >= t.tp : low <= t.tp
             if hitSl or hitTp
-                // Beide in derselben Kerze: konservativ als Verlust werten
-                float risk   = math.abs(t.entry - t.sl)
-                float reward = math.abs(t.tp - t.entry)
-                resR.push(hitSl ? -1.0 : reward / risk)
-                resPts.push(hitSl ? -risk : reward)
+                // Beide in derselben Kerze: vorsichtig als Verlust werten
+                float exitP = hitSl ? t.sl : t.tp
+                float risk  = math.abs(t.entry - t.sl)
+                float net   = t.dir * (exitP - t.entry) - feeF * (t.entry + exitP)
+                resR.push(net / risk)
+                resPts.push(net)
                 if showResultMarks
-                    label.new(bar_index, hitSl ? t.sl : t.tp, hitSl ? "✘" : "✔", style = label.style_label_left, color = color.new(color.black, 100), textcolor = hitSl ? slCol : tpCol, size = size.normal)
+                    label.new(bar_index, exitP, hitSl ? "✘" : "✔", style = label.style_label_left, color = color.new(color.black, 100), textcolor = hitSl ? slCol : tpCol, size = size.normal)
                 openTrades.remove(i)
-                if showTradeLines
+                if drawBoxes or drawLines
                     drawnTrades.push(t)
                     if drawnTrades.size() > maxTradeDraw
-                        Trade o = drawnTrades.shift()
-                        o.lnE.delete()
-                        o.lnS.delete()
-                        o.lnT.delete()
+                        deleteTradeDrawings(drawnTrades.shift())
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Neue Trades
 // ═════════════════════════════════════════════════════════════════════════════
+// nächste Boxkante in Trade-Richtung (Long: Unterkante darüber, Short: Oberkante darunter)
+nextEdge(int d, float entry) =>
+    float edge = na
+    for zz in zones
+        if d == 1 and zz.lower > entry + tick
+            edge := na(edge) ? zz.lower : math.min(edge, zz.lower)
+        else if d == -1 and zz.upper < entry - tick
+            edge := na(edge) ? zz.upper : math.max(edge, zz.upper)
+    edge
+
 makeTrade(int d, Zone z) =>
     float entry = close
     float buf   = slBufTicks * tick
@@ -401,28 +449,39 @@ makeTrade(int d, Zone z) =>
     if d == 1 ? sl >= entry : sl <= entry
         sl := d == 1 ? opp - buf : opp + buf
     float risk = d == 1 ? entry - sl : sl - entry
+    float edge = tpMode == TP_EDGE ? nextEdge(d, entry) : na
     float dist = switch tpMode
         TP_ATR    => tpMult * atrVal
         TP_RR     => tpMult * risk
+        TP_EDGE   => na(edge) ? tpMult * risk : math.abs(edge - entry)
         TP_BOX    => tpMult * (z.upper - z.lower)
         TP_CANDLE => tpMult * (high - low)
         TP_PRICE  => tpPrice
         => tpTicks * tick
     Trade t = na
-    if risk > 0 and not na(dist) and dist > 0
-        t := Trade.new(d, entry, sl, entry + d * dist, bar_index)
-        if showTradeLines
+    bool rrOk = minRR <= 0 or (risk > 0 and not na(dist) and dist / risk >= minRR)
+    if risk > 0 and not na(dist) and dist > 0 and rrOk
+        float tp = entry + d * dist
+        t := Trade.new(d, entry, sl, tp, bar_index)
+        if drawBoxes
+            t.bxT := box.new(bar_index, math.max(entry, tp), bar_index, math.min(entry, tp), border_color = color.new(tpFill, 100), border_width = 0, bgcolor = tpFill, text = showRRText ? str.tostring(dist / risk, "#.##") : "", text_color = color.white, text_size = size.small, text_halign = text.align_left, text_valign = d == 1 ? text.align_bottom : text.align_top)
+            t.bxS := box.new(bar_index, math.max(entry, sl), bar_index, math.min(entry, sl), border_color = color.new(slFill, 100), border_width = 0, bgcolor = slFill)
+        else if drawLines
             t.lnE := line.new(bar_index, entry, bar_index, entry, color = entryCol, width = tradeW, style = line.style_dotted)
-            t.lnS := line.new(bar_index, t.sl, bar_index, t.sl, color = slCol, width = tradeW)
-            t.lnT := line.new(bar_index, t.tp, bar_index, t.tp, color = tpCol, width = tradeW)
+            t.lnS := line.new(bar_index, sl, bar_index, sl, color = slCol, width = tradeW)
+            t.lnT := line.new(bar_index, tp, bar_index, tp, color = tpCol, width = tradeW)
     t
 
 bool canTrade = not oneTrade or openTrades.size() == 0
 Trade newT = na
 if longSig and canTrade
     newT := makeTrade(1, longZone)
+    if na(newT) and minRR > 0
+        longSig := false
 else if shortSig and canTrade
     newT := makeTrade(-1, shortZone)
+    if na(newT) and minRR > 0
+        shortSig := false
 if not na(newT)
     openTrades.push(newT)
 
@@ -461,10 +520,14 @@ stats(array<float> r, array<float> p, int fromIdx) =>
     int   w    = 0
     float sumR = 0.0
     float sumP = 0.0
+    float gW   = 0.0
+    float gL   = 0.0
     int   cw   = 0
     int   cl   = 0
     int   maxW = 0
     int   maxL = 0
+    int   nWS  = 0
+    int   nLS  = 0
     int   sz   = r.size()
     if sz > fromIdx
         for i = fromIdx to sz - 1
@@ -474,73 +537,75 @@ stats(array<float> r, array<float> p, int fromIdx) =>
             sumP += p.get(i)
             if x > 0
                 w += 1
+                gW += x
+                if cw == 0
+                    nWS += 1
                 cw += 1
                 cl := 0
                 maxW := math.max(maxW, cw)
             else
+                gL -= x
+                if cl == 0
+                    nLS += 1
                 cl += 1
                 cw := 0
                 maxL := math.max(maxL, cl)
-    [n, w, n - w, sumR, sumP, maxW, maxL, cw > 0 ? cw : -cl]
+    float avgWS = nWS > 0 ? w * 1.0 / nWS : na
+    float avgLS = nLS > 0 ? (n - w) * 1.0 / nLS : na
+    float pf    = gL > 0 ? gW / gL : na
+    [n, w, sumR, sumP, maxW, maxL, cw > 0 ? cw : -cl, avgWS, avgLS, pf]
 
-var table dash = table.new(posOf(dashPosS), 3, 14, bgcolor = color.new(#131722, 10), frame_color = color.new(#787b86, 40), frame_width = 1, border_color = color.new(#787b86, 75), border_width = 1)
+var table dash = table.new(posOf(dashPosS), 4, 19, bgcolor = color.new(#131722, 10), frame_color = color.new(#787b86, 40), frame_width = 1, border_color = color.new(#787b86, 75), border_width = 1)
 
 cellL(int c, int r, string s, color tc) =>
     table.cell(dash, c, r, s, text_color = tc, text_size = dashSz, text_halign = text.align_left)
 
+row(int r, string name, string a, string b, string c, color ca, color cb, color cc) =>
+    cellL(0, r, name, #d1d4dc)
+    cellL(1, r, a, ca)
+    cellL(2, r, b, cb)
+    cellL(3, r, c, cc)
+
+fmtN(float v, string f) => na(v) ? "–" : str.tostring(v, f)
 fmtWr(int n, int w) => n > 0 ? str.tostring(100.0 * w / n, "#.#") + " %" : "–"
 fmtStreak(int s) => s > 0 ? str.tostring(s) + " Gewinn" + (s > 1 ? "e" : "") : s < 0 ? str.tostring(-s) + " Verlust" + (s < -1 ? "e" : "") : "–"
-colOf(float v) => v > 0 ? #26a69a : v < 0 ? #ef5350 : #d1d4dc
+fmtR(float v) => na(v) ? "–" : (v > 0 ? "+" : "") + str.tostring(v, "#.##") + " R"
+colOf(float v) => na(v) ? #d1d4dc : v > 0 ? #26a69a : v < 0 ? #ef5350 : #d1d4dc
+colPf(float v) => na(v) ? #d1d4dc : v >= 1 ? #26a69a : #ef5350
 
 if showDash and barstate.islast
     int sz = resR.size()
-    [nA, wA, lA, rA, pA, mwA, mlA, csA] = stats(resR, resPts, 0)
-    [nB, wB, lB, rB, pB, mwB, mlB, csB] = stats(resR, resPts, math.max(sz - lastN, 0))
+    [nA, wA, rA, pA, mwA, mlA, csA, awA, alA, pfA] = stats(resR, resPts, 0)
+    [nB, wB, rB, pB, mwB, mlB, csB, awB, alB, pfB] = stats(resR, resPts, math.max(sz - lastN, 0))
+    [nC, wC, rC, pC, mwC, mlC, csC, awC, alC, pfC] = stats(resR, resPts, math.max(sz - lastN2, 0))
     color wht = #d1d4dc
     color gry = #787b86
+    color grn = #26a69a
+    color red = #ef5350
     cellL(0, 0, "WickBox " + tfZones + "m → " + timeframe.period, #e6d32e)
     cellL(1, 0, "Gesamt", gry)
     cellL(2, 0, "Letzte " + str.tostring(lastN), gry)
-    cellL(0, 1, "Trades", wht)
-    cellL(1, 1, str.tostring(nA), wht)
-    cellL(2, 1, str.tostring(nB), wht)
-    cellL(0, 2, "Gewinner", wht)
-    cellL(1, 2, str.tostring(wA), #26a69a)
-    cellL(2, 2, str.tostring(wB), #26a69a)
-    cellL(0, 3, "Verlierer", wht)
-    cellL(1, 3, str.tostring(lA), #ef5350)
-    cellL(2, 3, str.tostring(lB), #ef5350)
-    cellL(0, 4, "Trefferquote", wht)
-    cellL(1, 4, fmtWr(nA, wA), wht)
-    cellL(2, 4, fmtWr(nB, wB), wht)
-    cellL(0, 5, "Ergebnis (R)", wht)
-    cellL(1, 5, str.tostring(rA, "#.##") + " R", colOf(rA))
-    cellL(2, 5, str.tostring(rB, "#.##") + " R", colOf(rB))
-    cellL(0, 6, "Ergebnis (Punkte)", wht)
-    cellL(1, 6, str.tostring(pA, format.mintick), colOf(pA))
-    cellL(2, 6, str.tostring(pB, format.mintick), colOf(pB))
-    cellL(0, 7, "Max. Gewinne in Folge", wht)
-    cellL(1, 7, str.tostring(mwA), #26a69a)
-    cellL(2, 7, str.tostring(mwB), #26a69a)
-    cellL(0, 8, "Max. Verluste in Folge", wht)
-    cellL(1, 8, str.tostring(mlA), #ef5350)
-    cellL(2, 8, str.tostring(mlB), #ef5350)
-    cellL(0, 9, "Aktuelle Serie", wht)
-    cellL(1, 9, fmtStreak(csA), colOf(csA))
-    cellL(2, 9, "", wht)
+    cellL(3, 0, "Letzte " + str.tostring(lastN2), gry)
+    row(1, "Trades", str.tostring(nA), str.tostring(nB), str.tostring(nC), wht, wht, wht)
+    row(2, "Gewinner", str.tostring(wA), str.tostring(wB), str.tostring(wC), grn, grn, grn)
+    row(3, "Verlierer", str.tostring(nA - wA), str.tostring(nB - wB), str.tostring(nC - wC), red, red, red)
+    row(4, "Trefferquote", fmtWr(nA, wA), fmtWr(nB, wB), fmtWr(nC, wC), wht, wht, wht)
+    row(5, "Ergebnis (R)", fmtR(rA), fmtR(rB), fmtR(rC), colOf(rA), colOf(rB), colOf(rC))
+    row(6, "Ø R je Trade", fmtR(nA > 0 ? rA / nA : na), fmtR(nB > 0 ? rB / nB : na), fmtR(nC > 0 ? rC / nC : na), colOf(rA), colOf(rB), colOf(rC))
+    row(7, "Profitfaktor", fmtN(pfA, "#.##"), fmtN(pfB, "#.##"), fmtN(pfC, "#.##"), colPf(pfA), colPf(pfB), colPf(pfC))
+    row(8, "Ergebnis (Punkte)", str.tostring(pA, format.mintick), str.tostring(pB, format.mintick), str.tostring(pC, format.mintick), colOf(pA), colOf(pB), colOf(pC))
+    row(9, "Max. Gewinne in Folge", str.tostring(mwA), str.tostring(mwB), str.tostring(mwC), grn, grn, grn)
+    row(10, "Max. Verluste in Folge", str.tostring(mlA), str.tostring(mlB), str.tostring(mlC), red, red, red)
+    row(11, "Ø Gewinne in Folge", fmtN(awA, "#.#"), fmtN(awB, "#.#"), fmtN(awC, "#.#"), grn, grn, grn)
+    row(12, "Ø Verluste in Folge", fmtN(alA, "#.#"), fmtN(alB, "#.#"), fmtN(alC, "#.#"), red, red, red)
+    row(13, "Aktuelle Serie", fmtStreak(csA), "", "", colOf(csA), wht, wht)
     string last10 = ""
     if sz > 0
         for i = math.max(sz - 10, 0) to sz - 1
             last10 += resR.get(i) > 0 ? "✔" : "✘"
-    cellL(0, 10, "Letzte 10", wht)
-    cellL(1, 10, last10 == "" ? "–" : last10, wht)
-    cellL(2, 10, "", wht)
-    cellL(0, 11, "Offene Trades", wht)
-    cellL(1, 11, str.tostring(openTrades.size()), wht)
-    cellL(2, 11, "", wht)
-    cellL(0, 12, "Aktive Boxen", wht)
-    cellL(1, 12, str.tostring(zones.size()), wht)
-    cellL(2, 12, "", wht)
-    cellL(0, 13, "TP / SL", gry)
-    cellL(1, 13, tpMode == TP_PRICE or tpMode == TP_TICKS ? tpMode : tpMode + " " + str.tostring(tpMult), gry)
-    cellL(2, 13, slMode, gry)
+    row(14, "Letzte 10 (alt → neu)", last10 == "" ? "–" : last10, "", "", wht, wht, wht)
+    float lastR = sz > 0 ? resR.last() : na
+    row(15, "Letzter Trade", fmtR(lastR), "", "", colOf(lastR), wht, wht)
+    row(16, "Offene Trades / Aktive Boxen", str.tostring(openTrades.size()) + " / " + str.tostring(zones.size()), "", "", wht, wht, wht)
+    row(17, "TP / SL", tpMode == TP_PRICE or tpMode == TP_TICKS or tpMode == TP_EDGE ? tpMode : tpMode + " " + str.tostring(tpMult), slMode, minRR > 0 ? "Min. CRV " + str.tostring(minRR) : "", gry, gry, gry)
+    row(18, "Gebühr je Seite", str.tostring(feePct) + " %", "R nach Gebühr", "", gry, gry, gry)
