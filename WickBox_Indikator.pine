@@ -86,7 +86,7 @@ string boxLogic        = input.string(B_FLIP, "Box-Logik", options = [B_FLIP, B_
 bool   sigOnBreak      = input.bool(true, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
 int    cooldown        = input.int(5, "Min. Kerzen zwischen Signalen derselben Box", minval = 0, maxval = 500, group = G_SIG)
 int    globalCd        = input.int(3, "Min. Kerzen zwischen Signalen (alle Boxen)", minval = 0, maxval = 500, group = G_SIG)
-bool   needAway        = input.bool(true, "Nach Signal: Kurs muss Box erst ganz verlassen", group = G_SIG, tooltip = "Verhindert Signal-Serien, wenn der Kurs an der Boxkante entlangläuft: Nach einem Signal gibt dieselbe Box erst wieder ein Signal, wenn eine Kerze die Box gar nicht mehr berührt hat.")
+bool   needAway        = input.bool(true, "Nach Signal: Kurs muss Box erst ganz verlassen", group = G_SIG, tooltip = "Verhindert Signal-Serien, wenn der Kurs an der Boxkante entlangläuft: Nach einem Signal gibt dieselbe Box erst wieder ein Signal in dieselbe Richtung, wenn eine Kerze die Box gar nicht mehr berührt hat. Ein Durchbruch zur anderen Seite ist sofort möglich.")
 bool   useSession      = input.bool(false, "Nur in Handelszeit", inline = "sess", group = G_SIG)
 string sessStr         = input.session("0800-2200", "", inline = "sess", group = G_SIG)
 string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG)
@@ -96,7 +96,7 @@ bool   showLabels      = input.bool(true, "Signale anzeigen", group = G_LBL)
 string labelStyle      = input.string(LB_ARROW, "Darstellung", options = [LB_ARROW, LB_TEXT], group = G_LBL)
 color  longCol         = input.color(#089981, "Long / Short", inline = "lc", group = G_LBL)
 color  shortCol        = input.color(#f23645, "", inline = "lc", group = G_LBL)
-string lblSizeS        = input.string("Normal", "Größe", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_LBL)
+string lblSizeS        = input.string("Groß", "Größe", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_LBL)
 
 const string G_RISK = "⑥ Stop-Loss / Take-Profit"
 string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
@@ -158,7 +158,8 @@ type Zone
     int   dir                 // aktuelle Richtung (ändert sich beim Flip)
     int   expireAt            // Zeit in ms, na = kein Zeitlimit
     bool  armed      = false  // Kurs war in der Box
-    bool  needReset  = false  // nach Signal: erst wieder Kerze ohne Berührung nötig
+    bool  needReset  = false  // nach Signal: erst wieder Kerze ohne Berührung nötig (gleiche Richtung)
+    int   lastExit   = 0
     int   lastSigBar = na
     int   sigCount   = 0
 
@@ -305,26 +306,28 @@ if zones.size() > 0
                 if z.needReset and not touch
                     z.needReset := false
                 int exitDir = 0
-                if z.needReset
-                    exitDir := 0
-                else if exitMode == X_CLOSE
+                if exitMode == X_CLOSE
                     if z.armed or touch
                         exitDir := close > z.upper ? 1 : close < z.lower ? -1 : 0
                 else if z.armed
                     bool up = high > z.upper
                     bool dn = low < z.lower
                     exitDir := up and dn ? (close >= math.avg(z.upper, z.lower) ? 1 : -1) : up ? 1 : dn ? -1 : 0
+                // Sperre nur für Wiederholungen in dieselbe Richtung – ein Durchbruch zur anderen Seite bleibt möglich
+                if z.needReset and exitDir == z.lastExit
+                    exitDir := 0
                 if exitDir == 0
                     if touch
                         z.armed := true
                 else
                     z.armed := exitMode == X_WICK and close <= z.upper and close >= z.lower
                     z.needReset := needAway
+                    z.lastExit := exitDir
                     bool isBreak = exitDir != z.dir
                     bool fire = not isBreak or (boxLogic == B_FLIP and sigOnBreak)
                     if isBreak and boxLogic == B_FLIP
                         z.dir := exitDir
-                    bool cdOk  = na(z.lastSigBar) or bar_index - z.lastSigBar >= cooldown
+                    bool cdOk  = na(z.lastSigBar) or bar_index - z.lastSigBar >= cooldown or isBreak
                     bool dirOk = exitDir == 1 ? dirFilter != D_SHORT : dirFilter != D_LONG
                     if fire and cdOk and dirOk and inSession
                         z.lastSigBar := bar_index
@@ -344,12 +347,16 @@ if longSig and shortSig
     shortSig := false
 
 // Mindestabstand zwischen Signalen über alle Boxen
-var int lastSigAll = na
-if (longSig or shortSig) and not na(lastSigAll) and bar_index - lastSigAll < globalCd
+// (gilt nur für dieselbe Richtung – ein Signal in die Gegenrichtung ist sofort möglich)
+var int lastSigAll    = na
+var int lastSigAllDir = 0
+int sigDirNow = longSig ? 1 : shortSig ? -1 : 0
+if sigDirNow != 0 and sigDirNow == lastSigAllDir and not na(lastSigAll) and bar_index - lastSigAll < globalCd
     longSig := false
     shortSig := false
 if longSig or shortSig
     lastSigAll := bar_index
+    lastSigAllDir := sigDirNow
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Offene Trades auswerten
