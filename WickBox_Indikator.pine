@@ -115,7 +115,7 @@ float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
 float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
 float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
-bool   oneTrade        = input.bool(true, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
+bool   oneTrade        = input.bool(true, "Nur ein Signal gleichzeitig (bis SL oder TP)", group = G_RISK, tooltip = "An: Solange ein Trade läuft, gibt es kein neues Signal – kein Pfeil, kein Alarm, keine Zeichnung, keine Statistik. Erst wenn Stop-Loss oder Take-Profit erreicht ist, kann das nächste Signal kommen.\nAus: Jedes Signal wird gezeigt und gezählt, auch wenn schon Trades laufen.")
 
 const string G_TRD = "⑦ Trade-Darstellung"
 string tradeDraw       = input.string(TD_BOX, "Darstellung", options = [TD_BOX, TD_LINE, TD_OFF], group = G_TRD, tooltip = "Boxen: grüne Zone Einstieg → Ziel, rote Zone Einstieg → Stop. Sie laufen nach rechts, bis Ziel oder Stop erreicht ist.")
@@ -474,6 +474,10 @@ makeTrade(int d, Zone z) =>
     t
 
 bool canTrade = not oneTrade or openTrades.size() == 0
+// Nur ein Signal gleichzeitig: Signale während eines laufenden Trades komplett unterdrücken
+if not canTrade
+    longSig := false
+    shortSig := false
 Trade newT = na
 if longSig and canTrade
     newT := makeTrade(1, longZone)
