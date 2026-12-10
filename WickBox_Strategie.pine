@@ -99,7 +99,7 @@ string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG
 const string G_FLT = "④b Filter"
 bool   useTrend        = input.bool(true, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
 string trendTf         = input.timeframe("240", "EMA-Zeitrahmen / Länge", inline = "ema", group = G_FLT)
-int    trendLen        = input.int(200, "", minval = 2, inline = "ema", group = G_FLT)
+int    trendLen        = input.int(100, "", minval = 2, inline = "ema", group = G_FLT)
 bool   useAdx          = input.bool(false, "ADX-Filter: nur bei Trendstärke", group = G_FLT, tooltip = "Signal nur, wenn der ADX mindestens den Mindestwert hat. Leerer Zeitrahmen = Chart-Zeitrahmen.")
 string adxTf           = input.timeframe("15", "ADX-Zeitrahmen / Länge / Mindestwert", inline = "adx", group = G_FLT)
 int    adxLen          = input.int(14, "", minval = 2, inline = "adx", group = G_FLT)
@@ -121,7 +121,7 @@ string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL
 int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
 int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
 string tpMode          = input.string(TP_RR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
-float  tpMult          = input.float(3.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
+float  tpMult          = input.float(2.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
 string atrTf           = input.timeframe("5", "ATR-Zeitrahmen / Periode", inline = "atr", group = G_RISK)
 int    atrLen          = input.int(14, "", minval = 1, inline = "atr", group = G_RISK)
 float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0, group = G_RISK)
