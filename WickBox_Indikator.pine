@@ -55,10 +55,10 @@ const string LB_TEXT  = "Label mit Text"
 const string G_ZONE = "① Boxen (höherer Zeitrahmen)"
 string tfZones         = input.timeframe("15", "Zeitrahmen der Boxen", group = G_ZONE)
 string boxSides        = input.string(S_BOTH, "Welche Wicks", options = [S_BOTH, S_LOW, S_HIGH], group = G_ZONE, tooltip = "Untere Wicks: Box vom Tief bis zum Kerzenkörper einer Swing-Tief-Kerze.\nObere Wicks: Box vom Kerzenkörper bis zum Hoch einer Swing-Hoch-Kerze.")
-int    swingStrength   = input.int(3, "Swing-Stärke (Kerzen links/rechts)", minval = 1, maxval = 30, group = G_ZONE, tooltip = "Die Wick-Kerze muss das tiefste Tief / höchste Hoch von X Kerzen links und rechts sein. Die Box erscheint daher erst X Kerzen (Box-Zeitrahmen) später – dafür repaintet sie nicht.")
+int    swingStrength   = input.int(5, "Swing-Stärke (Kerzen links/rechts)", minval = 1, maxval = 30, group = G_ZONE, tooltip = "Die Wick-Kerze muss das tiefste Tief / höchste Hoch von X Kerzen links und rechts sein. Die Box erscheint daher erst X Kerzen (Box-Zeitrahmen) später – dafür repaintet sie nicht.")
 int    extremeLookback = input.int(0, "Nur Extrempunkte der letzten X Kerzen (0 = aus)", minval = 0, maxval = 500, group = G_ZONE, tooltip = "Wenn > 0: Box nur, wenn das Swing-Tief das tiefste Tief (bzw. Swing-Hoch das höchste Hoch) der letzten X Kerzen des Box-Zeitrahmens ist.")
 float  minWickBody     = input.float(0.0, "Min. Docht / Körper-Verhältnis", minval = 0, step = 0.1, group = G_ZONE)
-float  minSizeAtr      = input.float(1.0, "Min. Boxhöhe (x ATR14 des Box-Zeitrahmens, 0 = aus)", minval = 0, step = 0.05, group = G_ZONE)
+float  minSizeAtr      = input.float(1.5, "Min. Boxhöhe (x ATR14 des Box-Zeitrahmens, 0 = aus)", minval = 0, step = 0.05, group = G_ZONE)
 
 const string G_LIFE = "② Gültigkeit der Box"
 string lifeMode        = input.string(L_INF, "Box gültig", options = [L_NEW_SAME, L_NEW_ANY, L_BARS, L_MIN, L_INF], group = G_LIFE, tooltip = "Bis neue Box: sobald eine neue Box entsteht, endet die alte (nur Extrempunkte bleiben aktiv).\nAnzahl Kerzen: 1 = bis Ende der nächsten Kerze des Box-Zeitrahmens nach Entstehung.")
@@ -115,7 +115,7 @@ float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
 float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
 float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
-bool   oneTrade        = input.bool(true, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
+bool   oneTrade        = input.bool(false, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
 
 const string G_TRD = "⑦ Trade-Darstellung"
 string tradeDraw       = input.string(TD_BOX, "Darstellung", options = [TD_BOX, TD_LINE, TD_OFF], group = G_TRD, tooltip = "Boxen: grüne Zone Einstieg → Ziel, rote Zone Einstieg → Stop. Sie laufen nach rechts, bis Ziel oder Stop erreicht ist.")
