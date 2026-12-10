@@ -88,7 +88,7 @@ const string G_SIG = "④ Signale (Chart-Zeitrahmen, z. B. 1 Min)"
 string exitMode        = input.string(X_CLOSE, "Box verlassen =", options = [X_CLOSE, X_WICK], group = G_SIG, tooltip = "Schlusskurs: Die Kerze muss mit dem Körper außerhalb der Box schließen.\nDocht: Es reicht, wenn der Docht nach dem Eintauchen aus der Box herausragt.")
 string dirFilter       = input.string(D_BOTH, "Richtung", options = [D_BOTH, D_LONG, D_SHORT], group = G_SIG)
 string boxLogic        = input.string(B_FLIP, "Box-Logik", options = [B_FLIP, B_FIX], group = G_SIG, tooltip = "Untere Wick-Box = Long-Box, obere Wick-Box = Short-Box.\nFlip: Wird eine Long-Box nach unten verlassen (Durchbruch), wird sie zur Short-Box – Retests von unten geben dann Short-Signale (und umgekehrt).\nFeste Richtung: Die Box gibt nur Signale in ihre eigene Richtung.")
-bool   sigOnBreak      = input.bool(false, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
+bool   sigOnBreak      = input.bool(true, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
 int    cooldown        = input.int(5, "Min. Kerzen zwischen Signalen derselben Box", minval = 0, maxval = 500, group = G_SIG)
 int    globalCd        = input.int(3, "Min. Kerzen zwischen Signalen (alle Boxen)", minval = 0, maxval = 500, group = G_SIG)
 bool   needAway        = input.bool(true, "Nach Signal: Kurs muss Box erst ganz verlassen", group = G_SIG, tooltip = "Verhindert Signal-Serien, wenn der Kurs an der Boxkante entlangläuft: Nach einem Signal gibt dieselbe Box erst wieder ein Signal in dieselbe Richtung, wenn eine Kerze die Box gar nicht mehr berührt hat. Ein Durchbruch zur anderen Seite ist sofort möglich.")
@@ -115,7 +115,7 @@ float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
 float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
 float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
-bool   oneTrade        = input.bool(false, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
+bool   oneTrade        = input.bool(true, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
 
 const string G_TRD = "⑦ Trade-Darstellung"
 string tradeDraw       = input.string(TD_BOX, "Darstellung", options = [TD_BOX, TD_LINE, TD_OFF], group = G_TRD, tooltip = "Boxen: grüne Zone Einstieg → Ziel, rote Zone Einstieg → Stop. Sie laufen nach rechts, bis Ziel oder Stop erreicht ist.")
