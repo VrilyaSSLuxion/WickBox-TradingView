@@ -1,0 +1,523 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// WickBox 15m + 1m Entry – Wick-Boxen aus dem höheren Zeitrahmen, Signale beim Verlassen der Box
+//@version=6
+indicator("WickBox 15m + 1m Entry", "WickBox", overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Konstanten für Auswahl-Menüs
+// ═════════════════════════════════════════════════════════════════════════════
+const string S_BOTH   = "Beide"
+const string S_LOW    = "Nur untere Wicks (Swing-Tief)"
+const string S_HIGH   = "Nur obere Wicks (Swing-Hoch)"
+
+const string L_NEW_SAME = "Bis neue Box (gleiche Seite)"
+const string L_NEW_ANY  = "Bis neue Box (egal welche Seite)"
+const string L_BARS     = "Anzahl Kerzen des Box-Zeitrahmens"
+const string L_MIN      = "Feste Zeit (Minuten)"
+const string L_INF      = "Unbegrenzt (nur Max.-Anzahl)"
+
+const string X_CLOSE  = "Schlusskurs außerhalb"
+const string X_WICK   = "Docht (Wick) außerhalb"
+
+const string D_BOTH   = "Long & Short"
+const string D_LONG   = "Nur Long"
+const string D_SHORT  = "Nur Short"
+
+const string B_FLIP   = "Flip (Durchbruch dreht die Box)"
+const string B_FIX    = "Feste Richtung (kein Flip)"
+
+const string SL_BOX   = "Gegenseite der Box"
+const string SL_MID   = "Mitte der Box"
+const string SL_SWING = "Letztes Swing-Hoch/-Tief"
+
+const string TP_ATR    = "ATR-Vielfaches"
+const string TP_RR     = "Chance/Risiko (x Stop-Abstand)"
+const string TP_BOX    = "Vielfaches der Boxhöhe"
+const string TP_CANDLE = "Vielfaches der Signalkerze"
+const string TP_PRICE  = "Fester Abstand (Preis)"
+const string TP_TICKS  = "Fester Abstand (Ticks/Pips)"
+
+const string ST_SOLID = "Durchgezogen"
+const string ST_DASH  = "Gestrichelt"
+const string ST_DOT   = "Gepunktet"
+
+const string LB_ARROW = "Pfeil"
+const string LB_TEXT  = "Label mit Text"
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Eingaben
+// ═════════════════════════════════════════════════════════════════════════════
+const string G_ZONE = "① Boxen (höherer Zeitrahmen)"
+string tfZones         = input.timeframe("15", "Zeitrahmen der Boxen", group = G_ZONE)
+string boxSides        = input.string(S_BOTH, "Welche Wicks", options = [S_BOTH, S_LOW, S_HIGH], group = G_ZONE, tooltip = "Untere Wicks: Box vom Tief bis zum Kerzenkörper einer Swing-Tief-Kerze.\nObere Wicks: Box vom Kerzenkörper bis zum Hoch einer Swing-Hoch-Kerze.")
+int    swingStrength   = input.int(5, "Swing-Stärke (Kerzen links/rechts)", minval = 1, maxval = 30, group = G_ZONE, tooltip = "Die Wick-Kerze muss das tiefste Tief / höchste Hoch von X Kerzen links und rechts sein. Die Box erscheint daher erst X Kerzen (Box-Zeitrahmen) später – dafür repaintet sie nicht.")
+int    extremeLookback = input.int(0, "Nur Extrempunkte der letzten X Kerzen (0 = aus)", minval = 0, maxval = 500, group = G_ZONE, tooltip = "Wenn > 0: Box nur, wenn das Swing-Tief das tiefste Tief (bzw. Swing-Hoch das höchste Hoch) der letzten X Kerzen des Box-Zeitrahmens ist.")
+float  minWickBody     = input.float(0.0, "Min. Docht / Körper-Verhältnis", minval = 0, step = 0.1, group = G_ZONE)
+float  minSizeAtr      = input.float(0.0, "Min. Boxhöhe (x ATR14 des Box-Zeitrahmens, 0 = aus)", minval = 0, step = 0.05, group = G_ZONE)
+
+const string G_LIFE = "② Gültigkeit der Box"
+string lifeMode        = input.string(L_NEW_SAME, "Box gültig", options = [L_NEW_SAME, L_NEW_ANY, L_BARS, L_MIN, L_INF], group = G_LIFE, tooltip = "Bis neue Box: sobald eine neue Box entsteht, endet die alte (nur Extrempunkte bleiben aktiv).\nAnzahl Kerzen: 1 = bis Ende der nächsten Kerze des Box-Zeitrahmens nach Entstehung.")
+int    lifeBars        = input.int(4, "Anzahl Kerzen (Box-Zeitrahmen)", minval = 1, maxval = 1000, group = G_LIFE)
+int    lifeMinutes     = input.int(240, "Feste Zeit (Minuten)", minval = 1, maxval = 100000, group = G_LIFE)
+int    maxSigPerBox    = input.int(0, "Max. Signale pro Box (0 = unbegrenzt)", minval = 0, maxval = 100, group = G_LIFE)
+int    maxActive       = input.int(20, "Max. aktive Boxen", minval = 1, maxval = 100, group = G_LIFE)
+bool   keepExpired     = input.bool(true, "Abgelaufene Boxen stehen lassen", group = G_LIFE)
+int    maxExpired      = input.int(30, "Max. alte Boxen", minval = 0, maxval = 150, group = G_LIFE)
+
+const string G_STYLE = "③ Box-Design"
+int    barsForward     = input.int(10, "Box über aktuellen Kurs verlängern (Kerzen)", minval = 0, maxval = 500, group = G_STYLE)
+color  fillCol         = input.color(color.new(#8d4eae, 75), "Füllung", group = G_STYLE)
+color  borderCol       = input.color(#e6d32e, "Rand (Farbe / Dicke / Art)", inline = "rand", group = G_STYLE)
+int    borderW         = input.int(1, "", minval = 0, maxval = 5, inline = "rand", group = G_STYLE)
+string borderStyleS    = input.string(ST_SOLID, "", options = [ST_SOLID, ST_DASH, ST_DOT], inline = "rand", group = G_STYLE)
+bool   showMid         = input.bool(true, "Mittellinie (Farbe / Dicke / Art)", inline = "mid", group = G_STYLE)
+color  midCol          = input.color(#d1d4dc, "", inline = "mid", group = G_STYLE)
+int    midW            = input.int(1, "", minval = 1, maxval = 5, inline = "mid", group = G_STYLE)
+string midStyleS       = input.string(ST_DASH, "", options = [ST_SOLID, ST_DASH, ST_DOT], inline = "mid", group = G_STYLE)
+bool   showBoxText     = input.bool(true, "Box-Beschriftung", inline = "txt", group = G_STYLE)
+string boxText         = input.string("WICK-BOX 15 Min", "", inline = "txt", group = G_STYLE)
+color  boxTextCol      = input.color(#d1d4dc, "", inline = "txt", group = G_STYLE)
+string boxTextSizeS    = input.string("Klein", "Textgröße", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_STYLE)
+
+const string G_SIG = "④ Signale (Chart-Zeitrahmen, z. B. 1 Min)"
+string exitMode        = input.string(X_CLOSE, "Box verlassen =", options = [X_CLOSE, X_WICK], group = G_SIG, tooltip = "Schlusskurs: Die Kerze muss mit dem Körper außerhalb der Box schließen.\nDocht: Es reicht, wenn der Docht nach dem Eintauchen aus der Box herausragt.")
+string dirFilter       = input.string(D_BOTH, "Richtung", options = [D_BOTH, D_LONG, D_SHORT], group = G_SIG)
+string boxLogic        = input.string(B_FLIP, "Box-Logik", options = [B_FLIP, B_FIX], group = G_SIG, tooltip = "Untere Wick-Box = Long-Box, obere Wick-Box = Short-Box.\nFlip: Wird eine Long-Box nach unten verlassen (Durchbruch), wird sie zur Short-Box – Retests von unten geben dann Short-Signale (und umgekehrt).\nFeste Richtung: Die Box gibt nur Signale in ihre eigene Richtung.")
+bool   sigOnBreak      = input.bool(true, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
+int    cooldown        = input.int(5, "Min. Kerzen zwischen Signalen derselben Box", minval = 0, maxval = 500, group = G_SIG)
+bool   useSession      = input.bool(false, "Nur in Handelszeit", inline = "sess", group = G_SIG)
+string sessStr         = input.session("0800-2200", "", inline = "sess", group = G_SIG)
+string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG)
+
+const string G_LBL = "⑤ Signal-Labels"
+bool   showLabels      = input.bool(true, "Signale anzeigen", group = G_LBL)
+string labelStyle      = input.string(LB_ARROW, "Darstellung", options = [LB_ARROW, LB_TEXT], group = G_LBL)
+color  longCol         = input.color(#089981, "Long / Short", inline = "lc", group = G_LBL)
+color  shortCol        = input.color(#f23645, "", inline = "lc", group = G_LBL)
+string lblSizeS        = input.string("Normal", "Größe", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_LBL)
+
+const string G_RISK = "⑥ Stop-Loss / Take-Profit"
+string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
+int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
+int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
+string tpMode          = input.string(TP_ATR, "Take-Profit", options = [TP_ATR, TP_RR, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK)
+float  tpMult          = input.float(1.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
+string atrTf           = input.timeframe("5", "ATR-Zeitrahmen / Periode", inline = "atr", group = G_RISK)
+int    atrLen          = input.int(14, "", minval = 1, inline = "atr", group = G_RISK)
+float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0, group = G_RISK)
+int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
+bool   oneTrade        = input.bool(false, "Nur ein Trade gleichzeitig (Statistik)", group = G_RISK)
+bool   showTradeLines  = input.bool(true, "Entry/SL/TP-Linien zeigen", group = G_RISK)
+color  entryCol        = input.color(#b2b5be, "Entry / SL / TP / Dicke", inline = "tl", group = G_RISK)
+color  slCol           = input.color(#f23645, "", inline = "tl", group = G_RISK)
+color  tpCol           = input.color(#089981, "", inline = "tl", group = G_RISK)
+int    tradeW          = input.int(1, "", minval = 1, maxval = 4, inline = "tl", group = G_RISK)
+int    maxTradeDraw    = input.int(30, "Linien der letzten X Trades behalten", minval = 1, maxval = 100, group = G_RISK)
+bool   showResultMarks = input.bool(true, "✔ / ✘ bei TP / SL markieren", group = G_RISK)
+
+const string G_DASH = "⑦ Dashboard"
+bool   showDash        = input.bool(true, "Dashboard anzeigen", group = G_DASH)
+string dashPosS        = input.string("Oben rechts", "Position", options = ["Oben rechts", "Oben links", "Unten rechts", "Unten links", "Mitte rechts"], group = G_DASH)
+string dashSizeS       = input.string("Klein", "Textgröße", options = ["Winzig", "Klein", "Normal", "Groß"], group = G_DASH)
+int    lastN           = input.int(100, "Statistik über letzte X Trades", minval = 5, maxval = 5000, group = G_DASH)
+
+const string G_ALERT = "⑧ Alarme"
+bool   useAlertFn      = input.bool(true, "Alarm-Nachricht mit Entry/SL/TP (Alarm: 'Beliebiger alert()-Funktionsaufruf')", group = G_ALERT)
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Hilfsfunktionen
+// ═════════════════════════════════════════════════════════════════════════════
+styleOf(string s) => s == ST_DASH ? line.style_dashed : s == ST_DOT ? line.style_dotted : line.style_solid
+
+sizeOf(string s) =>
+    switch s
+        "Winzig" => size.tiny
+        "Klein"  => size.small
+        "Groß"   => size.large
+        => size.normal
+
+posOf(string s) =>
+    switch s
+        "Oben links"   => position.top_left
+        "Unten rechts" => position.bottom_right
+        "Unten links"  => position.bottom_left
+        "Mitte rechts" => position.middle_right
+        => position.top_right
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Typen
+// ═════════════════════════════════════════════════════════════════════════════
+type Zone
+    box   bx
+    line  ml
+    float upper
+    float lower
+    int   side                // 1 = untere Wick-Box (Long-Box), -1 = obere Wick-Box (Short-Box)
+    int   dir                 // aktuelle Richtung (ändert sich beim Flip)
+    int   expireAt            // Zeit in ms, na = kein Zeitlimit
+    bool  armed      = false  // Kurs war in der Box
+    int   lastSigBar = na
+    int   sigCount   = 0
+
+type Trade
+    int   dir
+    float entry
+    float sl
+    float tp
+    int   startBar
+    line  lnE
+    line  lnS
+    line  lnT
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Grundwerte
+// ═════════════════════════════════════════════════════════════════════════════
+if timeframe.in_seconds(timeframe.period) > timeframe.in_seconds(tfZones)
+    runtime.error("WickBox: Der Chart-Zeitrahmen muss kleiner oder gleich dem Box-Zeitrahmen (" + tfZones + ") sein.")
+
+int   tfZonesMs   = timeframe.in_seconds(tfZones) * 1000
+int   chartMs     = timeframe.in_seconds(timeframe.period) * 1000
+int   rightEdge   = time + barsForward * chartMs
+float tick        = syminfo.mintick
+string borderStyle = styleOf(borderStyleS)
+string midStyle    = styleOf(midStyleS)
+string boxTextSz  = sizeOf(boxTextSizeS)
+string lblSize    = sizeOf(lblSizeS)
+string dashSz     = sizeOf(dashSizeS)
+
+// Daten des Box-Zeitrahmens (nicht repaintend: nur abgeschlossene Kerzen)
+int lookN = math.max(extremeLookback, 1)
+[pvHigh, pvLow, srcOpen, srcClose, srcTime, hhN, llN, zAtr] = request.security(syminfo.tickerid, tfZones,
+     [ta.pivothigh(high, swingStrength, swingStrength)[1],
+      ta.pivotlow(low, swingStrength, swingStrength)[1],
+      open[swingStrength + 1],
+      close[swingStrength + 1],
+      time[swingStrength + 1],
+      ta.highest(high, lookN)[1],
+      ta.lowest(low, lookN)[1],
+      ta.atr(14)[1]],
+     lookahead = barmerge.lookahead_on)
+
+// ATR für Take-Profit (abgeschlossene Kerze des ATR-Zeitrahmens)
+string atrTfEff = timeframe.in_seconds(atrTf) < timeframe.in_seconds(timeframe.period) ? timeframe.period : atrTf
+float  atrVal   = request.security(syminfo.tickerid, atrTfEff, ta.atr(atrLen)[1], lookahead = barmerge.lookahead_on)
+
+// Swing-Punkte im Chart-Zeitrahmen für den Swing-Stop
+float phC = ta.pivothigh(high, swingSlLen, swingSlLen)
+float plC = ta.pivotlow(low, swingSlLen, swingSlLen)
+var float lastSwingHigh = na
+var float lastSwingLow  = na
+if not na(phC)
+    lastSwingHigh := phC
+if not na(plC)
+    lastSwingLow := plC
+
+var array<Zone>  zones        = array.new<Zone>()
+var array<Zone>  expiredZones = array.new<Zone>()
+var array<Trade> openTrades   = array.new<Trade>()
+var array<Trade> drawnTrades  = array.new<Trade>()
+var array<float> resR         = array.new<float>()
+var array<float> resPts       = array.new<float>()
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Box-Funktionen
+// ═════════════════════════════════════════════════════════════════════════════
+deleteZoneDrawings(Zone z) =>
+    z.bx.delete()
+    if not na(z.ml)
+        z.ml.delete()
+
+retireZone(Zone z, int endT) =>
+    z.bx.set_right(endT)
+    if not na(z.ml)
+        z.ml.set_x2(endT)
+    if keepExpired and maxExpired > 0
+        expiredZones.push(z)
+        if expiredZones.size() > maxExpired
+            deleteZoneDrawings(expiredZones.shift())
+    else
+        deleteZoneDrawings(z)
+
+newZone(float up, float lo, int srcT, int side) =>
+    int expire = na
+    if lifeMode == L_BARS
+        expire := time + lifeBars * tfZonesMs
+    else if lifeMode == L_MIN
+        expire := time + lifeMinutes * 60000
+    box b = box.new(srcT, up, rightEdge, lo, xloc = xloc.bar_time, border_color = borderCol, border_width = borderW, border_style = borderStyle, bgcolor = fillCol, text = showBoxText ? boxText : "", text_color = boxTextCol, text_size = boxTextSz, text_halign = text.align_right, text_valign = text.align_center)
+    float m = math.avg(up, lo)
+    line ml = showMid ? line.new(srcT, m, rightEdge, m, xloc = xloc.bar_time, color = midCol, width = midW, style = midStyle) : na
+    Zone.new(b, ml, up, lo, side, side, expire)
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Neue Boxen erzeugen (bei jeder neuen Kerze des Box-Zeitrahmens)
+// ═════════════════════════════════════════════════════════════════════════════
+if timeframe.change(tfZones) and not na(srcTime)
+    float bodyTop = math.max(srcOpen, srcClose)
+    float bodyBot = math.min(srcOpen, srcClose)
+    float bodySz  = math.max(bodyTop - bodyBot, tick)
+    float wLow    = bodyBot - pvLow
+    float wHigh   = pvHigh - bodyTop
+    bool mkLow  = boxSides != S_HIGH and not na(pvLow) and wLow >= tick and wLow / bodySz >= minWickBody and (minSizeAtr <= 0 or (not na(zAtr) and wLow >= minSizeAtr * zAtr)) and (extremeLookback == 0 or pvLow <= llN)
+    bool mkHigh = boxSides != S_LOW and not na(pvHigh) and wHigh >= tick and wHigh / bodySz >= minWickBody and (minSizeAtr <= 0 or (not na(zAtr) and wHigh >= minSizeAtr * zAtr)) and (extremeLookback == 0 or pvHigh >= hhN)
+    if mkLow or mkHigh
+        if (lifeMode == L_NEW_SAME or lifeMode == L_NEW_ANY) and zones.size() > 0
+            for i = zones.size() - 1 to 0
+                Zone z = zones.get(i)
+                if lifeMode == L_NEW_ANY or (mkLow and z.side == 1) or (mkHigh and z.side == -1)
+                    retireZone(z, time)
+                    zones.remove(i)
+        if mkLow
+            zones.push(newZone(bodyBot, pvLow, srcTime, 1))
+        if mkHigh
+            zones.push(newZone(pvHigh, bodyTop, srcTime, -1))
+        while zones.size() > maxActive
+            retireZone(zones.shift(), time)
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Boxen verlängern / ablaufen lassen / Signale suchen
+// ═════════════════════════════════════════════════════════════════════════════
+bool inSession   = not useSession or not na(time(timeframe.period, sessStr, sessTz))
+bool longSig     = false
+bool shortSig    = false
+bool longIsBreak = false
+bool shortIsBreak = false
+Zone longZone    = na
+Zone shortZone   = na
+
+if zones.size() > 0
+    for i = zones.size() - 1 to 0
+        Zone z = zones.get(i)
+        bool expiredByTime = not na(z.expireAt) and time >= z.expireAt
+        bool expiredByCount = maxSigPerBox > 0 and z.sigCount >= maxSigPerBox
+        if expiredByTime or expiredByCount
+            retireZone(z, expiredByTime ? z.expireAt : time)
+            zones.remove(i)
+        else
+            z.bx.set_right(rightEdge)
+            if not na(z.ml)
+                z.ml.set_x2(rightEdge)
+            if barstate.isconfirmed
+                bool touch = high >= z.lower and low <= z.upper
+                int exitDir = 0
+                if exitMode == X_CLOSE
+                    if z.armed or touch
+                        exitDir := close > z.upper ? 1 : close < z.lower ? -1 : 0
+                else if z.armed
+                    bool up = high > z.upper
+                    bool dn = low < z.lower
+                    exitDir := up and dn ? (close >= math.avg(z.upper, z.lower) ? 1 : -1) : up ? 1 : dn ? -1 : 0
+                if exitDir == 0
+                    if touch
+                        z.armed := true
+                else
+                    z.armed := exitMode == X_WICK and close <= z.upper and close >= z.lower
+                    bool isBreak = exitDir != z.dir
+                    bool fire = not isBreak or (boxLogic == B_FLIP and sigOnBreak)
+                    if isBreak and boxLogic == B_FLIP
+                        z.dir := exitDir
+                    bool cdOk  = na(z.lastSigBar) or bar_index - z.lastSigBar >= cooldown
+                    bool dirOk = exitDir == 1 ? dirFilter != D_SHORT : dirFilter != D_LONG
+                    if fire and cdOk and dirOk and inSession
+                        z.lastSigBar := bar_index
+                        z.sigCount := z.sigCount + 1
+                        if exitDir == 1 and not longSig
+                            longSig := true
+                            longZone := z
+                            longIsBreak := isBreak
+                        else if exitDir == -1 and not shortSig
+                            shortSig := true
+                            shortZone := z
+                            shortIsBreak := isBreak
+
+// Widersprüchliche Signale auf derselben Kerze verwerfen
+if longSig and shortSig
+    longSig := false
+    shortSig := false
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Offene Trades auswerten
+// ═════════════════════════════════════════════════════════════════════════════
+if openTrades.size() > 0
+    for i = openTrades.size() - 1 to 0
+        Trade t = openTrades.get(i)
+        if showTradeLines
+            t.lnE.set_x2(bar_index)
+            t.lnS.set_x2(bar_index)
+            t.lnT.set_x2(bar_index)
+        if barstate.isconfirmed and bar_index > t.startBar
+            bool hitSl = t.dir == 1 ? low <= t.sl : high >= t.sl
+            bool hitTp = t.dir == 1 ? high >= t.tp : low <= t.tp
+            if hitSl or hitTp
+                // Beide in derselben Kerze: konservativ als Verlust werten
+                float risk   = math.abs(t.entry - t.sl)
+                float reward = math.abs(t.tp - t.entry)
+                resR.push(hitSl ? -1.0 : reward / risk)
+                resPts.push(hitSl ? -risk : reward)
+                if showResultMarks
+                    label.new(bar_index, hitSl ? t.sl : t.tp, hitSl ? "✘" : "✔", style = label.style_label_left, color = color.new(color.black, 100), textcolor = hitSl ? slCol : tpCol, size = size.normal)
+                openTrades.remove(i)
+                if showTradeLines
+                    drawnTrades.push(t)
+                    if drawnTrades.size() > maxTradeDraw
+                        Trade o = drawnTrades.shift()
+                        o.lnE.delete()
+                        o.lnS.delete()
+                        o.lnT.delete()
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Neue Trades
+// ═════════════════════════════════════════════════════════════════════════════
+makeTrade(int d, Zone z) =>
+    float entry = close
+    float buf   = slBufTicks * tick
+    float opp   = d == 1 ? z.lower : z.upper
+    float sl    = slMode == SL_MID ? math.avg(z.upper, z.lower) : slMode == SL_SWING ? (d == 1 ? lastSwingLow : lastSwingHigh) : opp
+    sl := na(sl) ? opp : sl
+    sl := d == 1 ? sl - buf : sl + buf
+    if d == 1 ? sl >= entry : sl <= entry
+        sl := d == 1 ? opp - buf : opp + buf
+    float risk = d == 1 ? entry - sl : sl - entry
+    float dist = switch tpMode
+        TP_ATR    => tpMult * atrVal
+        TP_RR     => tpMult * risk
+        TP_BOX    => tpMult * (z.upper - z.lower)
+        TP_CANDLE => tpMult * (high - low)
+        TP_PRICE  => tpPrice
+        => tpTicks * tick
+    Trade t = na
+    if risk > 0 and not na(dist) and dist > 0
+        t := Trade.new(d, entry, sl, entry + d * dist, bar_index)
+        if showTradeLines
+            t.lnE := line.new(bar_index, entry, bar_index, entry, color = entryCol, width = tradeW, style = line.style_dotted)
+            t.lnS := line.new(bar_index, t.sl, bar_index, t.sl, color = slCol, width = tradeW)
+            t.lnT := line.new(bar_index, t.tp, bar_index, t.tp, color = tpCol, width = tradeW)
+    t
+
+bool canTrade = not oneTrade or openTrades.size() == 0
+Trade newT = na
+if longSig and canTrade
+    newT := makeTrade(1, longZone)
+else if shortSig and canTrade
+    newT := makeTrade(-1, shortZone)
+if not na(newT)
+    openTrades.push(newT)
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Labels & Alarme
+// ═════════════════════════════════════════════════════════════════════════════
+string kindL = longIsBreak ? "Durchbruch" : "Retest"
+string kindS = shortIsBreak ? "Durchbruch" : "Retest"
+
+if showLabels and longSig
+    if labelStyle == LB_ARROW
+        label.new(bar_index, low, "", yloc = yloc.belowbar, style = label.style_arrowup, color = longCol, size = lblSize)
+    else
+        label.new(bar_index, low, "LONG\n" + kindL, yloc = yloc.belowbar, style = label.style_label_up, color = longCol, textcolor = color.white, size = lblSize)
+if showLabels and shortSig
+    if labelStyle == LB_ARROW
+        label.new(bar_index, high, "", yloc = yloc.abovebar, style = label.style_arrowdown, color = shortCol, size = lblSize)
+    else
+        label.new(bar_index, high, "SHORT\n" + kindS, yloc = yloc.abovebar, style = label.style_label_down, color = shortCol, textcolor = color.white, size = lblSize)
+
+if useAlertFn and (longSig or shortSig)
+    string msg = (longSig ? "WickBox LONG (" + kindL + ")" : "WickBox SHORT (" + kindS + ")") + " | " + syminfo.ticker + " | Entry " + str.tostring(close, format.mintick)
+    if not na(newT)
+        msg += " | SL " + str.tostring(newT.sl, format.mintick) + " | TP " + str.tostring(newT.tp, format.mintick)
+    alert(msg, alert.freq_once_per_bar_close)
+
+alertcondition(longSig, "WickBox Long", "WickBox LONG auf {{ticker}} @ {{close}}")
+alertcondition(shortSig, "WickBox Short", "WickBox SHORT auf {{ticker}} @ {{close}}")
+alertcondition(longSig or shortSig, "WickBox Signal (Long oder Short)", "WickBox Signal auf {{ticker}} @ {{close}}")
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Dashboard
+// ═════════════════════════════════════════════════════════════════════════════
+stats(array<float> r, array<float> p, int fromIdx) =>
+    int   n    = 0
+    int   w    = 0
+    float sumR = 0.0
+    float sumP = 0.0
+    int   cw   = 0
+    int   cl   = 0
+    int   maxW = 0
+    int   maxL = 0
+    int   sz   = r.size()
+    if sz > fromIdx
+        for i = fromIdx to sz - 1
+            float x = r.get(i)
+            n += 1
+            sumR += x
+            sumP += p.get(i)
+            if x > 0
+                w += 1
+                cw += 1
+                cl := 0
+                maxW := math.max(maxW, cw)
+            else
+                cl += 1
+                cw := 0
+                maxL := math.max(maxL, cl)
+    [n, w, n - w, sumR, sumP, maxW, maxL, cw > 0 ? cw : -cl]
+
+var table dash = table.new(posOf(dashPosS), 3, 14, bgcolor = color.new(#131722, 10), frame_color = color.new(#787b86, 40), frame_width = 1, border_color = color.new(#787b86, 75), border_width = 1)
+
+cellL(int c, int r, string s, color tc) =>
+    table.cell(dash, c, r, s, text_color = tc, text_size = dashSz, text_halign = text.align_left)
+
+fmtWr(int n, int w) => n > 0 ? str.tostring(100.0 * w / n, "#.#") + " %" : "–"
+fmtStreak(int s) => s > 0 ? str.tostring(s) + " Gewinn" + (s > 1 ? "e" : "") : s < 0 ? str.tostring(-s) + " Verlust" + (s < -1 ? "e" : "") : "–"
+colOf(float v) => v > 0 ? #26a69a : v < 0 ? #ef5350 : #d1d4dc
+
+if showDash and barstate.islast
+    int sz = resR.size()
+    [nA, wA, lA, rA, pA, mwA, mlA, csA] = stats(resR, resPts, 0)
+    [nB, wB, lB, rB, pB, mwB, mlB, csB] = stats(resR, resPts, math.max(sz - lastN, 0))
+    color wht = #d1d4dc
+    color gry = #787b86
+    cellL(0, 0, "WickBox " + tfZones + "m → " + timeframe.period, #e6d32e)
+    cellL(1, 0, "Gesamt", gry)
+    cellL(2, 0, "Letzte " + str.tostring(lastN), gry)
+    cellL(0, 1, "Trades", wht)
+    cellL(1, 1, str.tostring(nA), wht)
+    cellL(2, 1, str.tostring(nB), wht)
+    cellL(0, 2, "Gewinner", wht)
+    cellL(1, 2, str.tostring(wA), #26a69a)
+    cellL(2, 2, str.tostring(wB), #26a69a)
+    cellL(0, 3, "Verlierer", wht)
+    cellL(1, 3, str.tostring(lA), #ef5350)
+    cellL(2, 3, str.tostring(lB), #ef5350)
+    cellL(0, 4, "Trefferquote", wht)
+    cellL(1, 4, fmtWr(nA, wA), wht)
+    cellL(2, 4, fmtWr(nB, wB), wht)
+    cellL(0, 5, "Ergebnis (R)", wht)
+    cellL(1, 5, str.tostring(rA, "#.##") + " R", colOf(rA))
+    cellL(2, 5, str.tostring(rB, "#.##") + " R", colOf(rB))
+    cellL(0, 6, "Ergebnis (Punkte)", wht)
+    cellL(1, 6, str.tostring(pA, format.mintick), colOf(pA))
+    cellL(2, 6, str.tostring(pB, format.mintick), colOf(pB))
+    cellL(0, 7, "Max. Gewinne in Folge", wht)
+    cellL(1, 7, str.tostring(mwA), #26a69a)
+    cellL(2, 7, str.tostring(mwB), #26a69a)
+    cellL(0, 8, "Max. Verluste in Folge", wht)
+    cellL(1, 8, str.tostring(mlA), #ef5350)
+    cellL(2, 8, str.tostring(mlB), #ef5350)
+    cellL(0, 9, "Aktuelle Serie", wht)
+    cellL(1, 9, fmtStreak(csA), colOf(csA))
+    cellL(2, 9, "", wht)
+    string last10 = ""
+    if sz > 0
+        for i = math.max(sz - 10, 0) to sz - 1
+            last10 += resR.get(i) > 0 ? "✔" : "✘"
+    cellL(0, 10, "Letzte 10", wht)
+    cellL(1, 10, last10 == "" ? "–" : last10, wht)
+    cellL(2, 10, "", wht)
+    cellL(0, 11, "Offene Trades", wht)
+    cellL(1, 11, str.tostring(openTrades.size()), wht)
+    cellL(2, 11, "", wht)
+    cellL(0, 12, "Aktive Boxen", wht)
+    cellL(1, 12, str.tostring(zones.size()), wht)
+    cellL(2, 12, "", wht)
+    cellL(0, 13, "TP / SL", gry)
+    cellL(1, 13, tpMode == TP_PRICE or tpMode == TP_TICKS ? tpMode : tpMode + " " + str.tostring(tpMult), gry)
+    cellL(2, 13, slMode, gry)
