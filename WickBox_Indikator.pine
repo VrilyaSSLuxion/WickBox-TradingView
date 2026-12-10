@@ -89,6 +89,7 @@ string exitMode        = input.string(X_CLOSE, "Box verlassen =", options = [X_C
 string dirFilter       = input.string(D_BOTH, "Richtung", options = [D_BOTH, D_LONG, D_SHORT], group = G_SIG)
 string boxLogic        = input.string(B_FLIP, "Box-Logik", options = [B_FLIP, B_FIX], group = G_SIG, tooltip = "Untere Wick-Box = Long-Box, obere Wick-Box = Short-Box.\nFlip: Wird eine Long-Box nach unten verlassen (Durchbruch), wird sie zur Short-Box – Retests von unten geben dann Short-Signale (und umgekehrt).\nFeste Richtung: Die Box gibt nur Signale in ihre eigene Richtung.")
 bool   sigOnBreak      = input.bool(true, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
+bool   strictSide      = input.bool(false, "Streng: nur von derselben Seite (rein und raus)", group = G_SIG, tooltip = "Long nur, wenn der Kurs von OBEN in die Box gelaufen ist und sie wieder nach OBEN verlässt.\nShort nur, wenn der Kurs von UNTEN in die Box gelaufen ist und sie wieder nach UNTEN verlässt.\nDurchläufe durch die Box geben dann kein Signal.")
 int    cooldown        = input.int(5, "Min. Kerzen zwischen Signalen derselben Box", minval = 0, maxval = 500, group = G_SIG)
 int    globalCd        = input.int(3, "Min. Kerzen zwischen Signalen (alle Boxen)", minval = 0, maxval = 500, group = G_SIG)
 bool   needAway        = input.bool(true, "Nach Signal: Kurs muss Box erst ganz verlassen", group = G_SIG, tooltip = "Verhindert Signal-Serien, wenn der Kurs an der Boxkante entlangläuft: Nach einem Signal gibt dieselbe Box erst wieder ein Signal in dieselbe Richtung, wenn eine Kerze die Box gar nicht mehr berührt hat. Ein Durchbruch zur anderen Seite ist sofort möglich.")
@@ -189,6 +190,7 @@ type Zone
     int   lastSigBar = na
     int   sigCount   = 0
     bool  locked     = false  // Box-Sperre: Trade dieser Box läuft noch
+    int   fromSide   = 0      // auf welcher Seite der Box lag der letzte Schlusskurs außerhalb (1 = oben, -1 = unten)
 
 type Trade
     int   dir
@@ -359,6 +361,11 @@ if zones.size() > 0
                 // Sperre nur für Wiederholungen in dieselbe Richtung – ein Durchbruch zur anderen Seite bleibt möglich
                 if z.needReset and exitDir == z.lastExit
                     exitDir := 0
+                int prevSide = z.fromSide
+                if close > z.upper
+                    z.fromSide := 1
+                else if close < z.lower
+                    z.fromSide := -1
                 if exitDir == 0
                     if touch
                         z.armed := true
@@ -373,7 +380,8 @@ if zones.size() > 0
                     bool cdOk  = na(z.lastSigBar) or bar_index - z.lastSigBar >= cooldown or isBreak
                     bool dirOk = exitDir == 1 ? dirFilter != D_SHORT and longOk : dirFilter != D_LONG and shortOk
                     bool lockOk = not zoneLock or not z.locked
-                    if fire and cdOk and dirOk and inSession and lockOk
+                    bool sideOk = not strictSide or prevSide == exitDir
+                    if fire and cdOk and dirOk and inSession and lockOk and sideOk
                         z.lastSigBar := bar_index
                         z.sigCount := z.sigCount + 1
                         if exitDir == 1 and not longSig
