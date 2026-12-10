@@ -53,7 +53,7 @@ const string LB_TEXT  = "Label mit Text"
 // Eingaben
 // ═════════════════════════════════════════════════════════════════════════════
 const string G_ZONE = "① Boxen (höherer Zeitrahmen)"
-string tfZones         = input.timeframe("15", "Zeitrahmen der Boxen", group = G_ZONE)
+string tfZones         = input.timeframe("60", "Zeitrahmen der Boxen", group = G_ZONE)
 string boxSides        = input.string(S_BOTH, "Welche Wicks", options = [S_BOTH, S_LOW, S_HIGH], group = G_ZONE, tooltip = "Untere Wicks: Box vom Tief bis zum Kerzenkörper einer Swing-Tief-Kerze.\nObere Wicks: Box vom Kerzenkörper bis zum Hoch einer Swing-Hoch-Kerze.")
 int    swingStrength   = input.int(5, "Swing-Stärke (Kerzen links/rechts)", minval = 1, maxval = 30, group = G_ZONE, tooltip = "Die Wick-Kerze muss das tiefste Tief / höchste Hoch von X Kerzen links und rechts sein. Die Box erscheint daher erst X Kerzen (Box-Zeitrahmen) später – dafür repaintet sie nicht.")
 int    extremeLookback = input.int(0, "Nur Extrempunkte der letzten X Kerzen (0 = aus)", minval = 0, maxval = 500, group = G_ZONE, tooltip = "Wenn > 0: Box nur, wenn das Swing-Tief das tiefste Tief (bzw. Swing-Hoch das höchste Hoch) der letzten X Kerzen des Box-Zeitrahmens ist.")
@@ -89,7 +89,7 @@ string exitMode        = input.string(X_CLOSE, "Box verlassen =", options = [X_C
 string dirFilter       = input.string(D_BOTH, "Richtung", options = [D_BOTH, D_LONG, D_SHORT], group = G_SIG)
 string boxLogic        = input.string(B_FLIP, "Box-Logik", options = [B_FLIP, B_FIX], group = G_SIG, tooltip = "Untere Wick-Box = Long-Box, obere Wick-Box = Short-Box.\nFlip: Wird eine Long-Box nach unten verlassen (Durchbruch), wird sie zur Short-Box – Retests von unten geben dann Short-Signale (und umgekehrt).\nFeste Richtung: Die Box gibt nur Signale in ihre eigene Richtung.")
 bool   sigOnBreak      = input.bool(true, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
-bool   strictSide      = input.bool(true, "Streng: nur von derselben Seite (rein und raus)", group = G_SIG, tooltip = "Long nur, wenn der Kurs von OBEN in die Box gelaufen ist und sie wieder nach OBEN verlässt.\nShort nur, wenn der Kurs von UNTEN in die Box gelaufen ist und sie wieder nach UNTEN verlässt.\nDurchläufe durch die Box geben dann kein Signal.")
+bool   strictSide      = input.bool(false, "Streng: nur von derselben Seite (rein und raus)", group = G_SIG, tooltip = "Long nur, wenn der Kurs von OBEN in die Box gelaufen ist und sie wieder nach OBEN verlässt.\nShort nur, wenn der Kurs von UNTEN in die Box gelaufen ist und sie wieder nach UNTEN verlässt.\nDurchläufe durch die Box geben dann kein Signal.")
 int    cooldown        = input.int(5, "Min. Kerzen zwischen Signalen derselben Box", minval = 0, maxval = 500, group = G_SIG)
 int    globalCd        = input.int(3, "Min. Kerzen zwischen Signalen (alle Boxen)", minval = 0, maxval = 500, group = G_SIG)
 bool   needAway        = input.bool(true, "Nach Signal: Kurs muss Box erst ganz verlassen", group = G_SIG, tooltip = "Verhindert Signal-Serien, wenn der Kurs an der Boxkante entlangläuft: Nach einem Signal gibt dieselbe Box erst wieder ein Signal in dieselbe Richtung, wenn eine Kerze die Box gar nicht mehr berührt hat. Ein Durchbruch zur anderen Seite ist sofort möglich.")
@@ -128,7 +128,7 @@ int    atrLen          = input.int(14, "", minval = 1, inline = "atr", group = G
 float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0, group = G_RISK)
 int    tpTicks         = input.int(100, "Fester Abstand (Ticks)", minval = 1, group = G_RISK)
 float  minRR           = input.float(0.0, "Min. CRV – sonst kein Signal (0 = aus)", minval = 0, step = 0.1, group = G_RISK, tooltip = "Signale, bei denen Ziel ÷ Risiko kleiner ist als dieser Wert, werden weggelassen.")
-float  minStopPct      = input.float(0.5, "Min. Stop-Abstand in % – sonst kein Signal (0 = aus)", minval = 0, step = 0.05, group = G_RISK, tooltip = "Signale mit engerem Stop werden weggelassen. Bei sehr engem Stop fressen die Gebühren den Gewinn: Gebühr in R ≈ 2 × Gebühr% ÷ Stop%. Beispiel: 0,04 % Gebühr und 0,2 % Stop = 0,4 R je Trade.")
+float  minStopPct      = input.float(0.0, "Min. Stop-Abstand in % – sonst kein Signal (0 = aus)", minval = 0, step = 0.05, group = G_RISK, tooltip = "Signale mit engerem Stop werden weggelassen. Bei sehr engem Stop fressen die Gebühren den Gewinn: Gebühr in R ≈ 2 × Gebühr% ÷ Stop%. Beispiel: 0,04 % Gebühr und 0,2 % Stop = 0,4 R je Trade.")
 float  feePct          = input.float(0.04, "Gebühr je Seite in % (Statistik)", minval = 0, step = 0.01, group = G_RISK, tooltip = "Wird von jedem Trade abgezogen: Gebühr × (Einstieg + Ausstieg). Bei engem Stop im 1-Minuten-Chart macht das viel aus.")
 bool   oneTrade        = input.bool(true, "Nur ein Signal gleichzeitig (bis SL oder TP)", group = G_RISK, tooltip = "An: Solange ein Trade läuft, gibt es kein neues Signal – kein Pfeil, kein Alarm, keine Zeichnung, keine Statistik. Erst wenn Stop-Loss oder Take-Profit erreicht ist, kann das nächste Signal kommen.\nAus: Jedes Signal wird gezeigt und gezählt, auch wenn schon Trades laufen.")
 
