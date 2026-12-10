@@ -58,7 +58,7 @@ string boxSides        = input.string(S_BOTH, "Welche Wicks", options = [S_BOTH,
 int    swingStrength   = input.int(5, "Swing-Stärke (Kerzen links/rechts)", minval = 1, maxval = 30, group = G_ZONE, tooltip = "Die Wick-Kerze muss das tiefste Tief / höchste Hoch von X Kerzen links und rechts sein. Die Box erscheint daher erst X Kerzen (Box-Zeitrahmen) später – dafür repaintet sie nicht.")
 int    extremeLookback = input.int(0, "Nur Extrempunkte der letzten X Kerzen (0 = aus)", minval = 0, maxval = 500, group = G_ZONE, tooltip = "Wenn > 0: Box nur, wenn das Swing-Tief das tiefste Tief (bzw. Swing-Hoch das höchste Hoch) der letzten X Kerzen des Box-Zeitrahmens ist.")
 float  minWickBody     = input.float(0.0, "Min. Docht / Körper-Verhältnis", minval = 0, step = 0.1, group = G_ZONE)
-float  minSizeAtr      = input.float(1.5, "Min. Boxhöhe (x ATR14 des Box-Zeitrahmens, 0 = aus)", minval = 0, step = 0.05, group = G_ZONE)
+float  minSizeAtr      = input.float(1.25, "Min. Boxhöhe (x ATR14 des Box-Zeitrahmens, 0 = aus)", minval = 0, step = 0.05, group = G_ZONE)
 
 const string G_LIFE = "② Gültigkeit der Box"
 string lifeMode        = input.string(L_INF, "Box gültig", options = [L_NEW_SAME, L_NEW_ANY, L_BARS, L_MIN, L_INF], group = G_LIFE, tooltip = "Bis neue Box: sobald eine neue Box entsteht, endet die alte (nur Extrempunkte bleiben aktiv).\nAnzahl Kerzen: 1 = bis Ende der nächsten Kerze des Box-Zeitrahmens nach Entstehung.")
@@ -107,8 +107,8 @@ const string G_RISK = "⑥ Stop-Loss / Take-Profit"
 string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL_MID, SL_SWING], group = G_RISK)
 int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
 int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
-string tpMode          = input.string(TP_ATR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
-float  tpMult          = input.float(1.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
+string tpMode          = input.string(TP_RR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
+float  tpMult          = input.float(2.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
 string atrTf           = input.timeframe("5", "ATR-Zeitrahmen / Periode", inline = "atr", group = G_RISK)
 int    atrLen          = input.int(14, "", minval = 1, inline = "atr", group = G_RISK)
 float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0, group = G_RISK)
