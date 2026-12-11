@@ -89,7 +89,7 @@ string exitMode        = input.string(X_CLOSE, "Box verlassen =", options = [X_C
 string dirFilter       = input.string(D_BOTH, "Richtung", options = [D_BOTH, D_LONG, D_SHORT], group = G_SIG)
 string boxLogic        = input.string(B_FLIP, "Box-Logik", options = [B_FLIP, B_FIX], group = G_SIG, tooltip = "Untere Wick-Box = Long-Box, obere Wick-Box = Short-Box.\nFlip: Wird eine Long-Box nach unten verlassen (Durchbruch), wird sie zur Short-Box – Retests von unten geben dann Short-Signale (und umgekehrt).\nFeste Richtung: Die Box gibt nur Signale in ihre eigene Richtung.")
 bool   sigOnBreak      = input.bool(true, "Signal auch beim Durchbruch selbst (nur Flip)", group = G_SIG)
-bool   strictSide      = input.bool(true, "Streng: nur von derselben Seite (rein und raus)", group = G_SIG, tooltip = "Long nur, wenn der Kurs von OBEN in die Box gelaufen ist und sie wieder nach OBEN verlässt.\nShort nur, wenn der Kurs von UNTEN in die Box gelaufen ist und sie wieder nach UNTEN verlässt.\nDurchläufe durch die Box geben dann kein Signal.")
+bool   strictSide      = input.bool(false, "Streng: nur von derselben Seite (rein und raus)", group = G_SIG, tooltip = "Long nur, wenn der Kurs von OBEN in die Box gelaufen ist und sie wieder nach OBEN verlässt.\nShort nur, wenn der Kurs von UNTEN in die Box gelaufen ist und sie wieder nach UNTEN verlässt.\nDurchläufe durch die Box geben dann kein Signal.")
 int    cooldown        = input.int(5, "Min. Kerzen zwischen Signalen derselben Box", minval = 0, maxval = 500, group = G_SIG)
 int    globalCd        = input.int(3, "Min. Kerzen zwischen Signalen (alle Boxen)", minval = 0, maxval = 500, group = G_SIG)
 bool   needAway        = input.bool(true, "Nach Signal: Kurs muss Box erst ganz verlassen", group = G_SIG, tooltip = "Verhindert Signal-Serien, wenn der Kurs an der Boxkante entlangläuft: Nach einem Signal gibt dieselbe Box erst wieder ein Signal in dieselbe Richtung, wenn eine Kerze die Box gar nicht mehr berührt hat. Ein Durchbruch zur anderen Seite ist sofort möglich.")
@@ -98,7 +98,7 @@ string sessStr         = input.session("0800-2200", "", inline = "sess", group =
 string sessTz          = input.string("Europe/Berlin", "Zeitzone", group = G_SIG)
 
 const string G_FLT = "④b Filter"
-bool   useTrend        = input.bool(true, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
+bool   useTrend        = input.bool(false, "Trend-Filter: EMA im höheren Zeitrahmen", group = G_FLT, tooltip = "Long nur über der EMA, Short nur darunter. Die EMA stammt aus der zuletzt abgeschlossenen Kerze des Trend-Zeitrahmens.")
 string trendTf         = input.timeframe("240", "EMA-Zeitrahmen / Länge", inline = "ema", group = G_FLT)
 int    trendLen        = input.int(200, "", minval = 2, inline = "ema", group = G_FLT)
 bool   useAdx          = input.bool(false, "ADX-Filter: nur bei Trendstärke", group = G_FLT, tooltip = "Signal nur, wenn der ADX mindestens den Mindestwert hat. Leerer Zeitrahmen = Chart-Zeitrahmen.")
@@ -122,7 +122,7 @@ string slMode          = input.string(SL_BOX, "Stop-Loss", options = [SL_BOX, SL
 int    swingSlLen      = input.int(5, "Swing-Länge für Stop (Chart-Kerzen)", minval = 1, maxval = 50, group = G_RISK)
 int    slBufTicks      = input.int(0, "Stop-Puffer (Ticks)", minval = 0, group = G_RISK)
 string tpMode          = input.string(TP_RR, "Take-Profit", options = [TP_ATR, TP_RR, TP_EDGE, TP_BOX, TP_CANDLE, TP_PRICE, TP_TICKS], group = G_RISK, tooltip = "Nächste Boxkante: Long → Unterkante der nächsten Box über dem Einstieg, Short → Oberkante der nächsten Box unter dem Einstieg. Gibt es keine solche Box, gilt Chance/Risiko mit dem Faktor unten.")
-float  tpMult          = input.float(2.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
+float  tpMult          = input.float(3.0, "Faktor (ATR / CRV / Box / Kerze)", minval = 0.01, step = 0.1, group = G_RISK)
 string atrTf           = input.timeframe("5", "ATR-Zeitrahmen / Periode", inline = "atr", group = G_RISK)
 int    atrLen          = input.int(14, "", minval = 1, inline = "atr", group = G_RISK)
 float  tpPrice         = input.float(100.0, "Fester Abstand (Preis)", minval = 0, group = G_RISK)
